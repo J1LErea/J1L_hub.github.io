@@ -1,0 +1,2768 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10182a" />
+  <title>Image Link Board</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #10182a;
+      --ink-soft: #172238;
+      --paper: #f6f5ef;
+      --paper-strong: #ffffff;
+      --muted: #aab6ce;
+      --line: rgba(198, 211, 239, 0.18);
+      --cyan: #69e4ff;
+      --cyan-deep: #1dc0e8;
+      --orange: #ffbd6e;
+      --danger: #ff7d8b;
+      --card-width: 14.75rem;
+      --card-height: 13.8rem;
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      width: 100%;
+      min-width: 20rem;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--ink);
+    }
+
+    body.is-dragging,
+    body.is-dragging * { cursor: grabbing !important; user-select: none !important; }
+
+    button,
+    input { font: inherit; }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 0.16rem solid var(--cyan);
+      outline-offset: 0.14rem;
+    }
+
+    .app-shell {
+      width: 100%;
+      height: 100%;
+      color: var(--paper);
+      background: var(--ink);
+    }
+
+    .app-view { width: 100%; height: 100%; }
+    .app-view[hidden] { display: none; }
+
+    .board-view {
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    .home-screen,
+    .study-view {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background: var(--ink);
+    }
+
+    .home-content {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      align-content: center;
+      width: min(68rem, 100%);
+      height: 100%;
+      margin: 0 auto;
+      padding: clamp(1.5rem, 6vw, 5rem);
+    }
+
+    .home-kicker {
+      margin: 0 0 0.8rem;
+      color: var(--cyan);
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .home-content h1 { max-width: 14ch; margin: 0; font-size: clamp(2.35rem, 6vw, 4.8rem); line-height: 0.98; letter-spacing: -0.065em; }
+    .home-intro { max-width: 39rem; margin: 1.25rem 0 2rem; color: #b8c9e3; font-size: clamp(1rem, 1.8vw, 1.16rem); line-height: 1.6; }
+    .home-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; max-width: 51rem; }
+
+    .home-option {
+      display: grid;
+      min-height: 13rem;
+      padding: 1.35rem;
+      text-align: left;
+      color: #eef6ff;
+      background: rgba(29, 45, 73, 0.82);
+      border: 1px solid rgba(177, 206, 249, 0.25);
+      border-radius: 1rem;
+      box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.2);
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    .home-option:hover { transform: translateY(-0.22rem); background: rgba(39, 60, 94, 0.94); border-color: var(--cyan); }
+    .home-option__icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; margin-bottom: auto; color: #082a36; font-size: 1.25rem; background: var(--cyan); border-radius: 0.7rem; }
+    .home-option--study .home-option__icon { color: #16243c; background: #b9b7ff; }
+    .home-option--schedule .home-option__icon { color: #3b1b0b; background: #ff8c42; }
+    .home-option strong { margin-top: 1rem; font-size: 1.2rem; letter-spacing: -0.025em; }
+    .home-option span:last-child { margin-top: 0.35rem; color: #aebfda; font-size: 0.92rem; line-height: 1.45; }
+
+    .study-header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 4.75rem;
+      padding: 0.75rem 1rem;
+      background: rgba(16, 24, 42, 0.94);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .study-header .brand { margin-right: auto; }
+    .study-layout { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem); gap: 1rem; align-content: center; width: min(70rem, 100%); height: calc(100% - 4.75rem); margin: 0 auto; padding: clamp(1rem, 3vw, 2.5rem); overflow: auto; }
+    .timer-card, .todo-panel, .schedule-panel { background: rgba(25, 40, 66, 0.9); border: 1px solid rgba(177, 206, 249, 0.22); border-radius: 1rem; box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.22); }
+    .timer-card { justify-self: center; width: min(100%, 34rem); padding: clamp(1.5rem, 4vw, 3rem); text-align: center; }
+    .timer-card p, .todo-panel p { color: #aebfda; line-height: 1.5; }
+    .timer-card h1, .todo-panel h2 { margin: 0; letter-spacing: -0.04em; }
+    .timer-card p { margin: 0.55rem 0 1.6rem; }
+    .timer-display { margin: 0; color: var(--cyan); font-size: clamp(4.5rem, 13vw, 8rem); font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.075em; line-height: 1; }
+    .timer-controls { display: flex; justify-content: center; gap: 0.65rem; margin-top: 1.7rem; }
+    .todo-panel { align-self: center; padding: 1.2rem; }
+    .todo-panel__header { margin-bottom: 0.85rem; }
+    .todo-panel__header p { margin: 0.28rem 0 0; font-size: 0.86rem; }
+    .todo-form { display: flex; gap: 0.5rem; }
+    .todo-form input { min-width: 0; flex: 1; min-height: 2.6rem; padding: 0.5rem 0.65rem; color: #eff6ff; background: rgba(11, 20, 36, 0.78); border: 1px solid rgba(177, 206, 249, 0.24); border-radius: 0.55rem; }
+    .todo-list { display: grid; gap: 0.45rem; margin: 0.9rem 0 0; padding: 0; list-style: none; }
+    .todo-item { display: flex; align-items: center; gap: 0.55rem; min-width: 0; padding: 0.62rem; background: rgba(10, 18, 32, 0.4); border-radius: 0.58rem; }
+    .todo-item input { width: 1rem; height: 1rem; accent-color: var(--cyan); }
+    .todo-item span { min-width: 0; flex: 1; color: #dce8f8; font-size: 0.91rem; overflow-wrap: anywhere; }
+    .todo-item.is-done span { color: #7f94b5; text-decoration: line-through; }
+    .todo-delete { flex: 0 0 auto; padding: 0.18rem 0.42rem; color: #aebfda; font-size: 1.1rem; line-height: 1; background: transparent; border-radius: 0.35rem; }
+    .todo-delete:hover { color: #fff; background: rgba(255,255,255,0.1); }
+    .todo-empty { margin: 1rem 0 0; color: #8ea3c5; font-size: 0.86rem; text-align: center; }
+    .schedule-view { position: relative; isolation: isolate; overflow: hidden; background: #181b20; }
+    .schedule-header { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.75rem; min-height: 4.75rem; padding: 0.75rem 1rem; background: rgba(20, 23, 28, 0.96); border-bottom: 1px solid rgba(195, 204, 219, 0.18); }
+    .schedule-header .brand { margin-right: auto; }
+    .schedule-header .brand-mark { color: #3b1b0b; background: #ff8c42; box-shadow: 0 0.35rem 1rem rgba(255, 140, 66, 0.23); }
+    .schedule-page { position: relative; z-index: 1; height: calc(100% - 4.75rem); overflow: auto; padding: clamp(1.5rem, 4vw, 3.5rem); }
+    .schedule-page__inner { width: min(76rem, 100%); margin: 0 auto; }
+    .schedule-hero { margin-bottom: 2rem; }
+    .schedule-hero h1 { margin: 0; color: #f7f8fb; font-size: clamp(2rem, 4.4vw, 3.7rem); line-height: 1; letter-spacing: -0.055em; text-transform: uppercase; }
+    .schedule-hero h1 span { color: #ff8c42; }
+    .schedule-hero p { margin: 0.65rem 0 0; color: #bbc1cb; font-size: clamp(0.95rem, 1.9vw, 1.15rem); letter-spacing: 0.015em; }
+    .schedule-tools { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 1rem; }
+    .schedule-import-status { min-height: 1.25rem; margin-top: 0.7rem !important; color: #ffbf92 !important; font-size: 0.84rem !important; }
+    .schedule-table-wrap { overflow-x: auto; border: 1px solid #515963; border-radius: 0.8rem; background: rgba(24, 27, 32, 0.94); box-shadow: 0 1.2rem 3rem rgba(0,0,0,0.25); }
+    .schedule-table { width: 100%; min-width: 56rem; border-collapse: collapse; }
+    .schedule-table th { padding: 0.82rem 0.9rem; color: #f2f3f5; font-size: 0.79rem; font-weight: 800; text-align: left; text-transform: uppercase; background: #242830; border-right: 1px solid #515963; border-bottom: 2px solid #ff8c42; }
+    .schedule-table th:last-child { border-right: 0; }
+    .schedule-table td { padding: 0.5rem; vertical-align: top; border-right: 1px solid #454c56; border-bottom: 1px solid #454c56; }
+    .schedule-table tr:last-child td { border-bottom: 0; }
+    .schedule-table td:last-child { border-right: 0; }
+    .schedule-table__day { width: 7.5rem; padding: 0.82rem 0.9rem !important; color: #f4f5f7; font-size: 0.85rem; font-weight: 800; background: rgba(46, 50, 58, 0.45); }
+    .schedule-table__date { display: block; margin-top: 0.22rem; color: #aeb5c1; font-size: 0.72rem; font-weight: 600; }
+    .schedule-table input { width: 100%; min-height: 2.85rem; padding: 0.55rem 0.6rem; color: #f3f5f7; font: inherit; font-size: 0.88rem; line-height: 1.35; background: transparent; border: 1px solid transparent; border-radius: 0.38rem; }
+    .schedule-table input:hover, .schedule-table input:focus { background: rgba(255,255,255,0.055); border-color: rgba(255, 140, 66, 0.52); }
+    .schedule-goal { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.25rem; padding: 0.95rem 1.15rem; color: #fff1e8; font-size: 0.98rem; font-weight: 760; background: rgba(126, 61, 27, 0.38); border: 2px solid #d97836; border-radius: 0.72rem; }
+    .schedule-goal strong { color: #ff9a57; text-transform: uppercase; }
+
+    .topbar {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      min-height: 4.75rem;
+      padding: 0.75rem 1rem;
+      background: rgba(16, 24, 42, 0.98);
+      border-bottom: 1px solid var(--line);
+      box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.17);
+    }
+
+    .workspace-nav {
+      position: relative;
+      z-index: 19;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      min-height: 3.35rem;
+      padding: 0.42rem 1rem;
+      background: #121d31;
+      border-bottom: 1px solid rgba(198, 211, 239, 0.14);
+    }
+
+    .workspace-nav__context {
+      display: flex;
+      align-items: baseline;
+      gap: 0.48rem;
+      min-width: max-content;
+    }
+
+    .workspace-nav__label {
+      color: #e7effd;
+      font-size: 0.9rem;
+      font-weight: 760;
+    }
+
+    .workspace-nav__count {
+      color: #9fb3d3;
+      font-size: 0.8rem;
+      font-weight: 620;
+    }
+
+    .workspace-nav__links {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.35rem;
+      padding: 0.47rem 0.72rem;
+      color: #bdcbe1;
+      font-size: 0.875rem;
+      font-weight: 700;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0.58rem;
+      transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+    }
+
+    .nav-link:hover { color: #f5f9ff; background: rgba(177, 206, 249, 0.1); }
+    .nav-link[aria-current="page"],
+    .nav-link[aria-expanded="true"] {
+      color: #042630;
+      background: var(--cyan);
+      border-color: rgba(105, 228, 255, 0.85);
+    }
+
+    .quick-guide {
+      position: absolute;
+      z-index: 35;
+      top: calc(100% + 0.55rem);
+      right: 1rem;
+      width: min(23rem, calc(100vw - 2rem));
+      padding: 0.9rem;
+      color: #eaf2ff;
+      background: #253653;
+      border: 1px solid rgba(222, 233, 255, 0.22);
+      border-radius: 0.82rem;
+      box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.34);
+    }
+
+    .quick-guide[hidden] { display: none; }
+
+    .quick-guide__header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.8rem;
+      margin-bottom: 0.58rem;
+    }
+
+    .quick-guide h2 { margin: 0; font-size: 1rem; letter-spacing: -0.015em; }
+    .quick-guide p { margin: 0.2rem 0 0; color: #afc0dc; font-size: 0.84rem; line-height: 1.45; }
+    .quick-guide ul { display: grid; gap: 0.48rem; margin: 0; padding: 0; list-style: none; }
+    .quick-guide li { color: #cad7eb; font-size: 0.86rem; line-height: 1.42; }
+    .quick-guide li strong { color: var(--cyan); }
+
+    .quick-guide__close {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 2rem;
+      height: 2rem;
+      padding: 0;
+      color: #dce8f8;
+      font-size: 1.3rem;
+      line-height: 1;
+      background: rgba(210, 227, 250, 0.09);
+      border-radius: 0.5rem;
+    }
+
+    .quick-guide__close:hover { background: rgba(210, 227, 250, 0.18); }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+      gap: 0.65rem;
+      font-size: 1rem;
+      font-weight: 780;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 2.1rem;
+      height: 2.1rem;
+      color: var(--ink);
+      background: var(--cyan);
+      border-radius: 0.68rem;
+      box-shadow: 0 0.35rem 1rem rgba(105, 228, 255, 0.25);
+    }
+
+    .brand-mark svg { width: 1.15rem; height: 1.15rem; }
+
+    .board-name {
+      display: grid;
+      min-width: 8rem;
+      max-width: 20rem;
+      margin-right: auto;
+      gap: 0.1rem;
+    }
+
+    .board-name span {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .board-name input {
+      width: 100%;
+      padding: 0.05rem 0;
+      overflow: hidden;
+      color: var(--paper);
+      font-size: 1rem;
+      font-weight: 650;
+      text-overflow: ellipsis;
+      background: transparent;
+      border: 0;
+    }
+
+    .table-switcher {
+      position: relative;
+      z-index: 31;
+      flex: 0 1 14rem;
+      min-width: 9.5rem;
+    }
+
+    .table-picker {
+      display: grid;
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.38rem 0.68rem 0.42rem;
+      color: var(--paper);
+      text-align: left;
+      background: #1a2944;
+      border: 1px solid rgba(222, 233, 255, 0.17);
+      border-radius: 0.65rem;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .table-picker:hover,
+    .table-picker[aria-expanded="true"] { background: #243a5e; border-color: rgba(105, 228, 255, 0.54); }
+
+    .table-picker__eyebrow {
+      color: var(--cyan);
+      font-size: 0.68rem;
+      font-weight: 780;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .table-picker__name {
+      overflow: hidden;
+      font-size: 0.9rem;
+      font-weight: 720;
+      line-height: 1.25;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .table-panel {
+      position: absolute;
+      top: calc(100% + 0.55rem);
+      left: 0;
+      width: min(22rem, calc(100vw - 1.5rem));
+      max-height: min(31rem, calc(100vh - 6rem));
+      padding: 0.68rem;
+      overflow: auto;
+      background: #243653;
+      border: 1px solid rgba(222, 233, 255, 0.22);
+      border-radius: 0.82rem;
+      box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.34);
+    }
+
+    .table-panel[hidden] { display: none; }
+
+    .table-panel__heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.7rem;
+      padding: 0.1rem 0.08rem 0.55rem;
+    }
+
+    .table-panel__heading span {
+      color: #d7e3f6;
+      font-size: 0.8rem;
+      font-weight: 740;
+    }
+
+    .table-create {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-height: 2.2rem;
+      padding: 0.45rem 0.58rem;
+      color: #06202a;
+      font-size: 0.83rem;
+      font-weight: 780;
+      background: var(--cyan);
+      border-radius: 0.5rem;
+    }
+
+    .table-create:hover { background: #a1efff; }
+
+    .table-list { display: grid; gap: 0.34rem; }
+
+    .table-list__item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.7rem;
+      width: 100%;
+      min-height: 3.2rem;
+      padding: 0.54rem 0.62rem;
+      color: #eef5ff;
+      text-align: left;
+      background: rgba(11, 22, 41, 0.28);
+      border: 1px solid transparent;
+      border-radius: 0.58rem;
+    }
+
+    .table-list__item:hover { background: rgba(145, 185, 239, 0.12); }
+    .table-list__item[aria-current="true"] { background: rgba(105, 228, 255, 0.14); border-color: rgba(105, 228, 255, 0.44); }
+
+    .table-list__name {
+      display: block;
+      overflow: hidden;
+      font-size: 0.9rem;
+      font-weight: 730;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .table-list__meta { color: #aebfda; font-size: 0.74rem; font-weight: 650; }
+    .table-panel__hint { margin: 0.64rem 0.08rem 0.06rem; color: #adc0de; font-size: 0.76rem; line-height: 1.4; }
+
+    .topbar-actions,
+    .zoom-controls,
+    .selection-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.42rem;
+      min-height: 2.55rem;
+      padding: 0.56rem 0.8rem;
+      color: var(--paper);
+      font-size: 0.9rem;
+      font-weight: 680;
+      white-space: nowrap;
+      background: #24334f;
+      border: 1px solid rgba(222, 233, 255, 0.14);
+      border-radius: 0.65rem;
+      transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+    }
+
+    .button:hover { background: #304464; border-color: rgba(222, 233, 255, 0.28); }
+    .button:active { transform: translateY(1px); }
+
+    .button.primary {
+      color: #05212b;
+      background: var(--cyan);
+      border-color: transparent;
+    }
+
+    .button.primary:hover { background: #93ebfc; }
+    .button.active { color: #07232c; background: var(--orange); border-color: var(--orange); }
+    .button.icon { width: 2.55rem; padding: 0; font-size: 1.25rem; }
+    .button.danger { color: #ffe9ec; background: rgba(189, 52, 74, 0.45); border-color: rgba(255, 125, 139, 0.38); }
+    .button.compact { min-height: 2.2rem; padding: 0.42rem 0.63rem; font-size: 0.84rem; }
+
+    .workspace {
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      isolation: isolate;
+      background-color: #10182a;
+      touch-action: none;
+    }
+
+    .workspace.is-file-dragging::after {
+      position: absolute;
+      z-index: 16;
+      inset: 0.85rem;
+      display: grid;
+      place-items: center;
+      color: #eafeff;
+      font-size: 1.15rem;
+      font-weight: 750;
+      content: "Release to add your images";
+      background: rgba(30, 169, 207, 0.19);
+      border: 0.18rem dashed var(--cyan);
+      border-radius: 1rem;
+      pointer-events: none;
+    }
+
+    .dot-grid {
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(circle, rgba(155, 181, 226, 0.24) 1px, transparent 1.15px);
+      background-position: 0 0;
+      background-size: 1.5rem 1.5rem;
+      mask-image: radial-gradient(ellipse at center, black 25%, transparent 92%);
+      opacity: 0.82;
+    }
+
+    #edgeLayer {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    #world {
+      position: absolute;
+      z-index: 2;
+      inset: 0 auto auto 0;
+      width: 1px;
+      height: 1px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    .canvas-insert-bar {
+      position: absolute;
+      z-index: 10;
+      top: 1rem;
+      left: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.38rem;
+      padding: 0.38rem;
+      background: rgba(22, 33, 54, 0.94);
+      border: 1px solid rgba(198, 211, 239, 0.19);
+      border-radius: 0.82rem;
+      box-shadow: 0 0.7rem 1.6rem rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(12px);
+    }
+
+    .canvas-insert-bar__label {
+      padding: 0 0.24rem 0 0.35rem;
+      color: #9fb4d4;
+      font-size: 0.78rem;
+      font-weight: 760;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .canvas-insert-button {
+      min-height: 2.28rem;
+      padding: 0.45rem 0.58rem;
+      color: #e9f2ff;
+      font-size: 0.84rem;
+      font-weight: 720;
+      background: rgba(166, 198, 241, 0.1);
+      border: 1px solid rgba(198, 211, 239, 0.12);
+      border-radius: 0.54rem;
+    }
+
+    .canvas-insert-button:hover { color: #05232d; background: var(--cyan); border-color: var(--cyan); }
+
+    .node-card {
+      position: absolute;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      width: var(--card-width);
+      height: var(--card-height);
+      overflow: visible;
+      color: #1b2638;
+      cursor: grab;
+      background: var(--paper-strong);
+      border: 2px solid transparent;
+      border-radius: 0.9rem;
+      box-shadow: 0 0.75rem 1.65rem rgba(3, 8, 18, 0.33);
+      transition: box-shadow 150ms ease, border-color 150ms ease;
+      user-select: none;
+    }
+
+    .node-card:hover { box-shadow: 0 1rem 1.9rem rgba(3, 8, 18, 0.46); }
+    .node-card.selected { border-color: var(--cyan); box-shadow: 0 0 0 0.25rem rgba(105, 228, 255, 0.2), 0 1rem 2rem rgba(3, 8, 18, 0.45); }
+    .node-card.link-source { border-color: var(--orange); box-shadow: 0 0 0 0.27rem rgba(255, 189, 110, 0.22), 0 1rem 2rem rgba(3, 8, 18, 0.45); }
+
+    .image-shell {
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      background: #dfe6ed;
+      border-radius: calc(0.9rem - 2px) calc(0.9rem - 2px) 0 0;
+    }
+
+    .node-card img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+
+    .node-delete,
+    .connection-handle {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      color: var(--paper);
+      border-radius: 50%;
+      box-shadow: 0 0.25rem 0.75rem rgba(6, 14, 26, 0.32);
+      opacity: 0;
+      transition: opacity 140ms ease, transform 140ms ease, background 140ms ease;
+    }
+
+    .node-delete {
+      top: 0.5rem;
+      left: 0.5rem;
+      width: 1.75rem;
+      height: 1.75rem;
+      font-size: 1.15rem;
+      line-height: 1;
+      background: rgba(29, 39, 57, 0.84);
+    }
+
+    .node-delete:hover { background: #b83f55; }
+
+    .connection-handle {
+      top: 0.57rem;
+      right: -0.66rem;
+      width: 1.65rem;
+      height: 1.65rem;
+      color: #08212b;
+      background: var(--cyan);
+      border: 2px solid #fff;
+      cursor: crosshair;
+    }
+
+    .connection-handle::before,
+    .connection-handle::after {
+      position: absolute;
+      width: 0.44rem;
+      height: 0.14rem;
+      content: "";
+      background: currentColor;
+      border-radius: 10px;
+    }
+    .connection-handle::after { transform: rotate(90deg); }
+
+    .node-card:hover .node-delete,
+    .node-card:hover .connection-handle,
+    .node-card.selected .node-delete,
+    .node-card.selected .connection-handle,
+    .node-card.link-source .connection-handle { opacity: 1; }
+
+    .connection-handle:hover { background: var(--orange); transform: scale(1.1); }
+
+    .node-caption {
+      display: block;
+      padding: 0.67rem 0.8rem 0.75rem;
+      background: var(--paper-strong);
+      border-radius: 0 0 calc(0.9rem - 2px) calc(0.9rem - 2px);
+    }
+
+    .node-title {
+      width: 100%;
+      padding: 0;
+      overflow: hidden;
+      color: #18263c;
+      font-size: 0.92rem;
+      font-weight: 720;
+      line-height: 1.35;
+      text-overflow: ellipsis;
+      background: transparent;
+      border: 0;
+      cursor: text;
+    }
+
+    .node-title::placeholder { color: #7c8999; }
+
+    .node-card.note-card,
+    .node-card.color-card {
+      display: block;
+      overflow: visible;
+      background: var(--node-color, #fff0a6);
+    }
+
+    .node-card.color-card { background: var(--node-color, #b9e8ff); }
+
+    .node-content {
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      gap: 0.42rem;
+      height: 100%;
+      padding: 0.9rem;
+      color: #1a2637;
+    }
+
+    .node-kind {
+      margin: 0;
+      color: rgba(25, 42, 62, 0.66);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .node-card.note-card .node-title,
+    .node-card.color-card .node-title {
+      padding: 0.14rem 0;
+      font-size: 1rem;
+    }
+
+    .node-description {
+      width: 100%;
+      min-height: 0;
+      padding: 0.38rem 0;
+      resize: none;
+      color: #26364a;
+      font: inherit;
+      font-size: 0.87rem;
+      line-height: 1.42;
+      background: transparent;
+      border: 0;
+      cursor: text;
+    }
+
+    .node-description::placeholder { color: rgba(38, 54, 74, 0.62); }
+    .node-card input,
+    .node-card textarea { user-select: text; }
+
+    .node-palette {
+      display: flex;
+      align-items: center;
+      gap: 0.34rem;
+      padding-top: 0.1rem;
+    }
+
+    .node-color-button {
+      width: 1.15rem;
+      height: 1.15rem;
+      padding: 0;
+      background: var(--swatch);
+      border: 2px solid rgba(30, 46, 65, 0.22);
+      border-radius: 50%;
+    }
+
+    .node-color-button[aria-pressed="true"] { border-color: #172235; box-shadow: 0 0 0 0.15rem rgba(255, 255, 255, 0.62); }
+
+    .empty-state {
+      position: absolute;
+      z-index: 3;
+      top: 50%;
+      left: 50%;
+      width: min(30rem, calc(100% - 2rem));
+      padding: 1.5rem;
+      text-align: center;
+      background: rgba(25, 36, 59, 0.82);
+      border: 1px solid rgba(200, 223, 255, 0.2);
+      border-radius: 1.25rem;
+      box-shadow: 0 1.25rem 4rem rgba(0, 0, 0, 0.24);
+      transform: translate(-50%, -50%);
+      backdrop-filter: blur(14px);
+    }
+
+    .empty-state[hidden] { display: none; }
+    .empty-state__icon { margin-bottom: 0.8rem; color: var(--cyan); }
+    .empty-state__icon svg { width: 2.55rem; height: 2.55rem; }
+    .empty-state h1 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.85rem); letter-spacing: -0.045em; }
+    .empty-state p { max-width: 25rem; margin: 0.6rem auto 1.15rem; color: #cbd7ec; font-size: 0.98rem; line-height: 1.55; }
+    .empty-state__tips { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.45rem; color: #b8c9e4; font-size: 0.82rem; }
+    .empty-state__tips span { padding: 0.35rem 0.5rem; background: rgba(160, 185, 228, 0.1); border-radius: 999px; }
+
+    .zoom-controls {
+      position: absolute;
+      z-index: 9;
+      right: 1rem;
+      bottom: 1rem;
+      padding: 0.35rem;
+      background: rgba(22, 33, 54, 0.93);
+      border: 1px solid rgba(198, 211, 239, 0.19);
+      border-radius: 0.82rem;
+      box-shadow: 0 0.7rem 1.6rem rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(12px);
+    }
+
+    .zoom-readout {
+      display: grid;
+      place-items: center;
+      min-width: 4.2rem;
+      color: #e9effb;
+      font-size: 0.82rem;
+      font-weight: 720;
+    }
+
+    .inspector {
+      position: absolute;
+      z-index: 8;
+      bottom: 1rem;
+      left: 1rem;
+      width: min(18rem, calc(100% - 8.25rem));
+      padding: 0.85rem;
+      color: #f2f5fc;
+      background: rgba(22, 33, 54, 0.94);
+      border: 1px solid rgba(198, 211, 239, 0.19);
+      border-radius: 0.82rem;
+      box-shadow: 0 0.7rem 1.6rem rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(12px);
+    }
+
+    .inspector[hidden] { display: none; }
+    .inspector-heading { margin: 0 0 0.55rem; color: var(--cyan); font-size: 0.75rem; font-weight: 780; letter-spacing: 0.07em; text-transform: uppercase; }
+    .inspector label { display: grid; gap: 0.32rem; color: #bac8df; font-size: 0.78rem; font-weight: 650; }
+    .inspector input,
+    .inspector textarea { min-width: 0; padding: 0.52rem 0.58rem; color: #152238; background: #f9fbff; border: 1px solid #f9fbff; border-radius: 0.44rem; }
+    .inspector textarea { min-height: 4.2rem; resize: vertical; font: inherit; line-height: 1.35; }
+    .inspector-help { margin: 0.56rem 0 0; color: #b5c4dd; font-size: 0.76rem; line-height: 1.4; }
+    .selection-actions { margin-top: 0.65rem; justify-content: flex-end; }
+
+    .board-menu { position: relative; }
+    .menu-panel {
+      position: absolute;
+      z-index: 30;
+      top: calc(100% + 0.55rem);
+      right: 0;
+      display: grid;
+      width: 12.6rem;
+      padding: 0.4rem;
+      background: #253653;
+      border: 1px solid rgba(222, 233, 255, 0.2);
+      border-radius: 0.75rem;
+      box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.32);
+    }
+    .menu-panel[hidden] { display: none; }
+    .menu-panel button,
+    .menu-panel label {
+      display: flex;
+      align-items: center;
+      min-height: 2.45rem;
+      padding: 0.5rem 0.6rem;
+      color: #f4f7fc;
+      font-size: 0.88rem;
+      font-weight: 620;
+      text-align: left;
+      background: transparent;
+      border-radius: 0.48rem;
+      cursor: pointer;
+    }
+    .menu-panel button:hover,
+    .menu-panel label:hover { background: rgba(220, 235, 255, 0.12); }
+    .menu-panel .menu-danger { color: #ffb7bf; }
+    .menu-panel input { display: none; }
+
+    .toast {
+      position: absolute;
+      z-index: 40;
+      top: 1rem;
+      left: 50%;
+      max-width: min(31rem, calc(100% - 2rem));
+      padding: 0.64rem 0.88rem;
+      color: #ecf9ff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: center;
+      background: rgba(19, 41, 59, 0.96);
+      border: 1px solid rgba(105, 228, 255, 0.45);
+      border-radius: 999px;
+      box-shadow: 0 0.65rem 1.6rem rgba(0, 0, 0, 0.27);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -1rem);
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+    .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+    .edge-visible { fill: none; stroke: #b8c8e8; stroke-linecap: round; stroke-width: 2.1; vector-effect: non-scaling-stroke; }
+    .edge-visible.selected { stroke: var(--orange); stroke-width: 3.2; }
+    .edge-temp { fill: none; stroke: var(--cyan); stroke-width: 2.1; stroke-dasharray: 6 6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .edge-hit { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; pointer-events: stroke; }
+    .edge-label { cursor: pointer; pointer-events: all; }
+    .edge-label rect { fill: #253653; stroke: rgba(189, 211, 247, 0.3); stroke-width: 1; }
+    .edge-label text { fill: #eff5ff; font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 12px; font-weight: 700; dominant-baseline: middle; pointer-events: none; }
+
+    @media (max-width: 49rem) {
+      .topbar { flex-wrap: wrap; gap: 0.65rem; padding: 0.65rem 0.75rem; }
+      .brand { font-size: 0.95rem; }
+      .table-switcher { flex: 1 1 9rem; order: 2; }
+      .board-name { flex: 1 1 9rem; order: 3; max-width: none; margin: 0; }
+      .topbar-actions { margin-left: auto; }
+      .topbar-actions .fit-text { display: none; }
+      .workspace-nav { gap: 0.55rem; padding: 0.42rem 0.75rem; }
+      .workspace-nav__context { display: none; }
+      .workspace-nav__links { flex: 1; }
+      .nav-link { flex: 1; padding-inline: 0.45rem; }
+      .quick-guide { right: 0.75rem; left: 0.75rem; width: auto; }
+      .canvas-insert-bar { top: 0.7rem; left: 0.7rem; gap: 0.28rem; padding: 0.3rem; }
+      .canvas-insert-bar__label { display: none; }
+      .canvas-insert-button { padding-inline: 0.46rem; }
+      .button { min-height: 2.42rem; padding: 0.5rem 0.62rem; }
+      .button .action-text { display: none; }
+      .empty-state { padding: 1.15rem; }
+      .zoom-controls { right: 0.7rem; bottom: 0.7rem; }
+      .inspector { bottom: 0.7rem; left: 0.7rem; }
+      .home-content { padding: 1.5rem; }
+      .home-options { grid-template-columns: 1fr; }
+      .home-option { min-height: 10.5rem; }
+      .study-layout { grid-template-columns: 1fr; align-content: center; height: calc(100% - 4.75rem); overflow: auto; }
+      .todo-panel { width: min(100%, 34rem); justify-self: center; }
+      .schedule-header { gap: 0.45rem; padding-inline: 0.75rem; }
+      .schedule-header .brand { font-size: 0.9rem; }
+      .schedule-page { padding: 1.5rem 0.9rem; }
+      .schedule-hero { margin-bottom: 1.25rem; }
+      .study-header { gap: 0.45rem; padding-inline: 0.75rem; }
+      .study-header .brand { font-size: 0.9rem; }
+      .study-header .brand-mark { width: 2rem; height: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <section class="home-screen app-view" id="homeScreen" aria-labelledby="homeTitle">
+      <div class="dot-grid" aria-hidden="true"></div>
+      <div class="home-content">
+        <p class="home-kicker">Your visual workspace</p>
+        <h1 id="homeTitle">Choose where you want to work.</h1>
+        <p class="home-intro">Build visual boards from your images, or open a calm studying space for a focused timer and today’s small tasks.</p>
+        <div class="home-options">
+          <button class="home-option" id="openBoardButton" type="button">
+            <span class="home-option__icon" aria-hidden="true">⌘</span>
+            <strong>Image Link Board</strong>
+            <span>Arrange images, notes, colors, and links into saved visual tables.</span>
+          </button>
+          <button class="home-option home-option--study" id="openStudyButton" type="button">
+            <span class="home-option__icon" aria-hidden="true">◷</span>
+            <strong>Studying</strong>
+            <span>Use a simple focus timer and keep a short to-do list beside it.</span>
+          </button>
+          <button class="home-option home-option--schedule" id="openScheduleButton" type="button">
+            <span class="home-option__icon" aria-hidden="true">▦</span>
+            <strong>30-Day Schedule</strong>
+            <span>Plan the next month in a clear day-by-day study table.</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="board-view app-view" id="boardView" hidden>
+    <header class="topbar">
+      <div class="brand" aria-label="Image Link Board">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1.2"></rect><rect x="14" y="13" width="7" height="7" rx="1.2"></rect><path d="M10 8h3.5a2.5 2.5 0 0 1 2.5 2.5V13"></path></svg>
+        </span>
+        <span>Image Link Board</span>
+      </div>
+
+      <div class="table-switcher">
+        <button class="table-picker" id="tablePickerButton" type="button" aria-expanded="false" aria-controls="tablePanel">
+          <span class="table-picker__eyebrow">Your tables</span>
+          <strong class="table-picker__name" id="activeTableName">My visual board</strong>
+        </button>
+        <section class="table-panel" id="tablePanel" hidden aria-label="Your saved tables">
+          <div class="table-panel__heading">
+            <span>Open a table</span>
+            <button class="table-create" id="createTableButton" type="button"><span aria-hidden="true">+</span> New table</button>
+          </div>
+          <div class="table-list" id="tableList"></div>
+          <p class="table-panel__hint">Every table is kept here on this device. Creating a new one never removes your old tables.</p>
+        </section>
+      </div>
+
+      <label class="board-name" for="boardTitle">
+        <span>Table title</span>
+        <input id="boardTitle" type="text" maxlength="80" value="My visual board" aria-label="Table title" />
+      </label>
+
+      <div class="topbar-actions">
+        <button class="button" id="homeFromBoardButton" type="button"><span class="action-text">Home</span></button>
+        <button class="button primary" id="addImagesButton" type="button">
+          <span aria-hidden="true">+</span><span class="action-text">Add images</span>
+        </button>
+        <button class="button" id="linkModeButton" type="button" aria-pressed="false" title="Connect one image to another">
+          <span aria-hidden="true">⌁</span><span class="action-text">Link items</span>
+        </button>
+        <button class="button" id="fitBoardButton" type="button" title="Fit every image on screen">
+          <span aria-hidden="true">⊡</span><span class="fit-text">Fit board</span>
+        </button>
+        <div class="board-menu">
+          <button class="button icon" id="menuButton" type="button" aria-label="Board menu" aria-expanded="false">⋯</button>
+          <div class="menu-panel" id="menuPanel" hidden>
+            <button id="fullscreenButton" type="button">Full screen</button>
+            <button id="exportButton" type="button">Export all tables</button>
+            <label for="importInput">Import tables<input id="importInput" type="file" accept="application/json,.json" /></label>
+            <button id="newBoardButton" type="button">Create new table</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <nav class="workspace-nav" aria-label="Workspace navigation">
+      <div class="workspace-nav__context">
+        <span class="workspace-nav__label">Workspace</span>
+        <span class="workspace-nav__count" id="navTableCount">1 table</span>
+      </div>
+      <div class="workspace-nav__links">
+        <button class="nav-link" id="navCanvasButton" type="button" aria-current="page">Canvas</button>
+        <button class="nav-link" id="navTablesButton" type="button" aria-expanded="false" aria-controls="tablePanel">Tables</button>
+        <button class="nav-link" id="navStudyButton" type="button">Studying</button>
+        <button class="nav-link" id="navScheduleButton" type="button">Schedule</button>
+        <button class="nav-link" id="navGuideButton" type="button" aria-expanded="false" aria-controls="quickGuide">Guide</button>
+      </div>
+      <section class="quick-guide" id="quickGuide" hidden aria-labelledby="quickGuideTitle" tabindex="-1">
+        <div class="quick-guide__header">
+          <div>
+            <h2 id="quickGuideTitle">Quick guide</h2>
+            <p>Everything you need to move between your tables and build a visual map.</p>
+          </div>
+          <button class="quick-guide__close" id="guideCloseButton" type="button" aria-label="Close guide">&times;</button>
+        </div>
+        <ul>
+          <li><strong>Canvas:</strong> drag empty space to pan, scroll to zoom, or use Fit board to see every image.</li>
+          <li><strong>Tables:</strong> open your saved tables or create another one. Your previous tables stay saved.</li>
+          <li><strong>Links:</strong> choose Link items, then select two canvas items to connect them and add a title.</li>
+        </ul>
+      </section>
+    </nav>
+
+    <section class="workspace" id="workspace" tabindex="-1" aria-label="Image board. Drag empty space to pan, scroll to zoom.">
+      <div class="dot-grid" aria-hidden="true"></div>
+      <svg id="edgeLayer" aria-label="Image links"></svg>
+      <div id="world"></div>
+
+      <div class="canvas-insert-bar" role="toolbar" aria-label="Add to canvas">
+        <span class="canvas-insert-bar__label">Add</span>
+        <button class="canvas-insert-button" id="quickAddImageButton" type="button">Image</button>
+        <button class="canvas-insert-button" id="addNoteButton" type="button">Sticky note</button>
+        <button class="canvas-insert-button" id="addColorButton" type="button">Color card</button>
+      </div>
+
+      <section class="empty-state" id="emptyState">
+        <div class="empty-state__icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="16" height="15" rx="2"></rect><rect x="25" y="25" width="16" height="15" rx="2"></rect><path d="M23 15h5a5 5 0 0 1 5 5v5"></path><path d="m11 19 4-4 4 4"></path><path d="m29 36 4-4 4 4"></path></svg>
+        </div>
+        <h1>Build your visual map</h1>
+        <p>Add as many images as you like, give each one a title, then connect them into a story, mood board, plan, or research map. Use <strong>Your tables</strong> above to start another map without losing this one.</p>
+        <button class="button primary" id="emptyAddButton" type="button">Add your first images</button>
+        <div class="empty-state__tips" aria-label="Quick tips"><span>Drop images anywhere</span><span>Drag to move</span><span>Scroll to zoom</span></div>
+      </section>
+
+      <aside class="inspector" id="inspector" hidden aria-live="polite">
+        <p class="inspector-heading" id="inspectorHeading">Selected item</p>
+        <label id="inspectorLabel" for="inspectorInput">Title
+          <input id="inspectorInput" type="text" maxlength="100" />
+        </label>
+        <label id="inspectorDescriptionLabel" for="inspectorDescription">Description
+          <textarea id="inspectorDescription" maxlength="600"></textarea>
+        </label>
+        <p class="inspector-help" id="inspectorHelp"></p>
+        <div class="selection-actions">
+          <button class="button compact danger" id="deleteSelectionButton" type="button">Delete</button>
+        </div>
+      </aside>
+
+      <div class="zoom-controls" aria-label="Zoom controls">
+        <button class="button icon" id="zoomOutButton" type="button" aria-label="Zoom out">−</button>
+        <output class="zoom-readout" id="zoomReadout" for="zoomOutButton zoomInButton">100%</output>
+        <button class="button icon" id="zoomInButton" type="button" aria-label="Zoom in">+</button>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <input id="imageInput" type="file" accept="image/*" multiple hidden />
+    </section>
+    </section>
+
+    <section class="study-view app-view" id="studyView" hidden aria-labelledby="studyTitle">
+      <div class="dot-grid" aria-hidden="true"></div>
+      <header class="study-header">
+        <div class="brand" aria-label="Image Link Board">
+          <span class="brand-mark" aria-hidden="true">◷</span>
+          <span>Studying</span>
+        </div>
+        <button class="button" id="homeFromStudyButton" type="button">Home</button>
+        <button class="button" id="scheduleFromStudyButton" type="button">Schedule</button>
+        <button class="button primary" id="boardFromStudyButton" type="button">Image Link Board</button>
+      </header>
+      <div class="study-layout">
+        <section class="timer-card" aria-label="Focus timer">
+          <h1 id="studyTitle">Focus timer</h1>
+          <p>One simple block of time. Start when you are ready.</p>
+          <output class="timer-display" id="timerDisplay" aria-live="polite">25:00</output>
+          <div class="timer-controls">
+            <button class="button primary" id="timerStartButton" type="button">Start</button>
+            <button class="button" id="timerPauseButton" type="button">Pause</button>
+            <button class="button" id="timerResetButton" type="button">Reset</button>
+          </div>
+        </section>
+        <aside class="todo-panel" aria-labelledby="todoTitle">
+          <div class="todo-panel__header">
+            <h2 id="todoTitle">Small to-do</h2>
+            <p>Keep only what matters next.</p>
+          </div>
+          <form class="todo-form" id="todoForm">
+            <input id="todoInput" type="text" maxlength="160" placeholder="Add a task" aria-label="New task" />
+            <button class="button compact primary" type="submit">Add</button>
+          </form>
+          <ul class="todo-list" id="todoList" aria-live="polite"></ul>
+          <p class="todo-empty" id="todoEmpty">No tasks yet.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="schedule-view app-view" id="scheduleView" hidden aria-labelledby="schedulePageTitle">
+      <div class="dot-grid" aria-hidden="true"></div>
+      <header class="schedule-header">
+        <div class="brand" aria-label="30-day schedule">
+          <span class="brand-mark" aria-hidden="true">▦</span>
+          <span>30-Day Schedule</span>
+        </div>
+        <button class="button" id="homeFromScheduleButton" type="button">Home</button>
+        <button class="button" id="studyFromScheduleButton" type="button">Studying</button>
+        <button class="button primary" id="boardFromScheduleButton" type="button">Image Link Board</button>
+      </header>
+      <main class="schedule-page">
+        <div class="schedule-page__inner">
+          <section class="schedule-hero">
+            <h1 id="schedulePageTitle"><span>30-Day</span> Study Schedule &amp; Plan</h1>
+            <p id="scheduleRange">A clear daily plan for focused progress.</p>
+            <div class="schedule-tools" aria-label="Schedule file controls">
+              <button class="button primary" id="importScheduleButton" type="button">Import .txt</button>
+              <button class="button" id="exportScheduleButton" type="button">Export .txt</button>
+              <input id="importScheduleInput" type="file" accept=".txt,text/plain" hidden />
+            </div>
+            <p class="schedule-import-status" id="scheduleImportStatus" aria-live="polite"></p>
+          </section>
+          <div class="schedule-table-wrap">
+            <table class="schedule-table" aria-label="30-day study schedule">
+              <thead><tr><th>Day</th><th>Main study</th><th>Practice &amp; review</th><th>Personal / notes</th></tr></thead>
+              <tbody id="scheduleGrid"></tbody>
+            </table>
+          </div>
+          <div class="schedule-goal"><span><strong>Goal:</strong> steady work, timed practice, and useful rest.</span><button class="button compact" id="resetScheduleButton" type="button">New 30 days</button></div>
+        </div>
+      </main>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const CARD_WIDTH = 236;
+      const CARD_HEIGHT = 221;
+      const NOTE_WIDTH = 252;
+      const NOTE_HEIGHT = 194;
+      const COLOR_CARD_WIDTH = 252;
+      const COLOR_CARD_HEIGHT = 182;
+      const NOTE_COLORS = ['#fff0a6', '#ffc7c7', '#c7f2d0', '#c9e8ff', '#dfccff'];
+      const COLOR_CARD_COLORS = ['#8fe6ff', '#9ce9c1', '#ffd18a', '#f6a8c0', '#b9b7ff'];
+      const MIN_ZOOM = 0.2;
+      const MAX_ZOOM = 2.5;
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const DB_NAME = 'image-link-board';
+      const DB_VERSION = 1;
+      const STORE_NAME = 'boards';
+      const STORAGE_KEY = 'image-link-board-fallback-v1';
+      const STUDY_STORAGE_KEY = 'image-link-board-study-v1';
+
+      const homeScreen = document.getElementById('homeScreen');
+      const boardView = document.getElementById('boardView');
+      const studyView = document.getElementById('studyView');
+      const scheduleView = document.getElementById('scheduleView');
+      const openBoardButton = document.getElementById('openBoardButton');
+      const openStudyButton = document.getElementById('openStudyButton');
+      const openScheduleButton = document.getElementById('openScheduleButton');
+      const homeFromBoardButton = document.getElementById('homeFromBoardButton');
+      const homeFromStudyButton = document.getElementById('homeFromStudyButton');
+      const scheduleFromStudyButton = document.getElementById('scheduleFromStudyButton');
+      const boardFromStudyButton = document.getElementById('boardFromStudyButton');
+      const homeFromScheduleButton = document.getElementById('homeFromScheduleButton');
+      const studyFromScheduleButton = document.getElementById('studyFromScheduleButton');
+      const boardFromScheduleButton = document.getElementById('boardFromScheduleButton');
+      const workspace = document.getElementById('workspace');
+      const world = document.getElementById('world');
+      const edgeLayer = document.getElementById('edgeLayer');
+      const emptyState = document.getElementById('emptyState');
+      const navCanvasButton = document.getElementById('navCanvasButton');
+      const navTablesButton = document.getElementById('navTablesButton');
+      const navStudyButton = document.getElementById('navStudyButton');
+      const navScheduleButton = document.getElementById('navScheduleButton');
+      const navGuideButton = document.getElementById('navGuideButton');
+      const navTableCount = document.getElementById('navTableCount');
+      const quickGuide = document.getElementById('quickGuide');
+      const guideCloseButton = document.getElementById('guideCloseButton');
+      const boardTitle = document.getElementById('boardTitle');
+      const tablePickerButton = document.getElementById('tablePickerButton');
+      const activeTableName = document.getElementById('activeTableName');
+      const tablePanel = document.getElementById('tablePanel');
+      const tableList = document.getElementById('tableList');
+      const createTableButton = document.getElementById('createTableButton');
+      const addImagesButton = document.getElementById('addImagesButton');
+      const emptyAddButton = document.getElementById('emptyAddButton');
+      const quickAddImageButton = document.getElementById('quickAddImageButton');
+      const addNoteButton = document.getElementById('addNoteButton');
+      const addColorButton = document.getElementById('addColorButton');
+      const imageInput = document.getElementById('imageInput');
+      const linkModeButton = document.getElementById('linkModeButton');
+      const fitBoardButton = document.getElementById('fitBoardButton');
+      const zoomOutButton = document.getElementById('zoomOutButton');
+      const zoomInButton = document.getElementById('zoomInButton');
+      const zoomReadout = document.getElementById('zoomReadout');
+      const inspector = document.getElementById('inspector');
+      const inspectorHeading = document.getElementById('inspectorHeading');
+      const inspectorLabel = document.getElementById('inspectorLabel');
+      const inspectorInput = document.getElementById('inspectorInput');
+      const inspectorDescriptionLabel = document.getElementById('inspectorDescriptionLabel');
+      const inspectorDescription = document.getElementById('inspectorDescription');
+      const inspectorHelp = document.getElementById('inspectorHelp');
+      const deleteSelectionButton = document.getElementById('deleteSelectionButton');
+      const menuButton = document.getElementById('menuButton');
+      const menuPanel = document.getElementById('menuPanel');
+      const fullscreenButton = document.getElementById('fullscreenButton');
+      const exportButton = document.getElementById('exportButton');
+      const importInput = document.getElementById('importInput');
+      const newBoardButton = document.getElementById('newBoardButton');
+      const toast = document.getElementById('toast');
+      const timerDisplay = document.getElementById('timerDisplay');
+      const timerStartButton = document.getElementById('timerStartButton');
+      const timerPauseButton = document.getElementById('timerPauseButton');
+      const timerResetButton = document.getElementById('timerResetButton');
+      const todoForm = document.getElementById('todoForm');
+      const todoInput = document.getElementById('todoInput');
+      const todoList = document.getElementById('todoList');
+      const todoEmpty = document.getElementById('todoEmpty');
+      const scheduleGrid = document.getElementById('scheduleGrid');
+      const scheduleRange = document.getElementById('scheduleRange');
+      const resetScheduleButton = document.getElementById('resetScheduleButton');
+      const importScheduleButton = document.getElementById('importScheduleButton');
+      const exportScheduleButton = document.getElementById('exportScheduleButton');
+      const importScheduleInput = document.getElementById('importScheduleInput');
+      const scheduleImportStatus = document.getElementById('scheduleImportStatus');
+
+      let workspaceState = createDefaultWorkspace();
+      let state = workspaceState.tables[0];
+      let selected = null;
+      let interaction = null;
+      let linkingFrom = null;
+      let linkMode = false;
+      let suppressNodeClick = null;
+      let saveTimer = null;
+      let toastTimer = null;
+      let activeDropDepth = 0;
+      let timerSeconds = 25 * 60;
+      let timerRunning = false;
+      let timerEndsAt = null;
+      let timerInterval = null;
+      let todos = [];
+      let scheduleStart = localDateString(new Date());
+      let scheduleEntries = Array.from({ length: 30 }, () => ({ main: '', practice: '', personal: '' }));
+
+      const database = openDatabase();
+
+      function createDefaultState(title = 'My visual board') {
+        return {
+          id: uid('table'),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          boardTitle: title,
+          viewport: { x: 190, y: 132, zoom: 1 },
+          nodes: [],
+          edges: []
+        };
+      }
+
+      function createDefaultWorkspace() {
+        const firstTable = createDefaultState();
+        return {
+          version: 2,
+          activeTableId: firstTable.id,
+          tables: [firstTable]
+        };
+      }
+
+      function uid(prefix) {
+        const random = globalThis.crypto && crypto.randomUUID
+          ? crypto.randomUUID()
+          : Math.random().toString(36).slice(2) + Date.now().toString(36);
+        return `${prefix}-${random}`;
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(Math.max(value, min), max);
+      }
+
+      function localDateString(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function dateAtScheduleIndex(index) {
+        const date = new Date(`${scheduleStart}T00:00:00`);
+        date.setDate(date.getDate() + index);
+        return date;
+      }
+
+      function formatScheduleDate(date, options) {
+        return new Intl.DateTimeFormat(undefined, options).format(date);
+      }
+
+      function showView(view) {
+        homeScreen.hidden = view !== 'home';
+        boardView.hidden = view !== 'board';
+        studyView.hidden = view !== 'study';
+        scheduleView.hidden = view !== 'schedule';
+        if (view === 'board') {
+          requestAnimationFrame(() => {
+            renderWorld();
+            drawEdges();
+            workspace.focus({ preventScroll: true });
+          });
+        }
+      }
+
+      function saveStudyState() {
+        try {
+          localStorage.setItem(STUDY_STORAGE_KEY, JSON.stringify({ timerSeconds, todos, scheduleStart, scheduleEntries }));
+        } catch (_) { /* Browser storage can be unavailable. */ }
+      }
+
+      function loadStudyState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STUDY_STORAGE_KEY));
+          if (saved && Number.isFinite(saved.timerSeconds)) timerSeconds = clamp(Math.round(saved.timerSeconds), 0, 24 * 60 * 60);
+          if (Array.isArray(saved?.todos)) {
+            todos = saved.todos
+              .filter(item => item && typeof item.title === 'string')
+              .slice(0, 100)
+              .map(item => ({ id: typeof item.id === 'string' ? item.id : uid('todo'), title: item.title.slice(0, 160), done: Boolean(item.done) }));
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(saved?.scheduleStart || '')) scheduleStart = saved.scheduleStart;
+          if (Array.isArray(saved?.scheduleEntries)) {
+            scheduleEntries = Array.from({ length: 30 }, (_, index) => {
+              const entry = saved.scheduleEntries[index];
+              if (typeof entry === 'string') return { main: entry.slice(0, 160), practice: '', personal: '' };
+              return {
+                main: String(entry?.main || '').slice(0, 160),
+                practice: String(entry?.practice || '').slice(0, 160),
+                personal: String(entry?.personal || '').slice(0, 160)
+              };
+            });
+          }
+        } catch (_) { /* Use the default timer and empty list. */ }
+      }
+
+      function renderTimer() {
+        const minutes = Math.floor(timerSeconds / 60);
+        const seconds = timerSeconds % 60;
+        timerDisplay.value = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        timerDisplay.textContent = timerDisplay.value;
+        timerStartButton.disabled = timerRunning;
+        timerPauseButton.disabled = !timerRunning;
+      }
+
+      function stopTimer() {
+        timerRunning = false;
+        timerEndsAt = null;
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = null;
+        renderTimer();
+        saveStudyState();
+      }
+
+      function tickTimer() {
+        if (!timerRunning || !timerEndsAt) return;
+        timerSeconds = Math.max(0, Math.ceil((timerEndsAt - Date.now()) / 1000));
+        if (timerSeconds === 0) stopTimer();
+        else {
+          renderTimer();
+          saveStudyState();
+        }
+      }
+
+      function startTimer() {
+        if (timerRunning) return;
+        if (timerSeconds === 0) timerSeconds = 25 * 60;
+        timerRunning = true;
+        timerEndsAt = Date.now() + timerSeconds * 1000;
+        timerInterval = setInterval(tickTimer, 250);
+        tickTimer();
+      }
+
+      function renderTodos() {
+        todoList.replaceChildren();
+        for (const todo of todos) {
+          const item = document.createElement('li');
+          item.className = `todo-item${todo.done ? ' is-done' : ''}`;
+          const check = document.createElement('input');
+          check.type = 'checkbox';
+          check.checked = todo.done;
+          check.setAttribute('aria-label', `Mark ${todo.title} complete`);
+          check.addEventListener('change', () => {
+            todo.done = check.checked;
+            saveStudyState();
+            renderTodos();
+          });
+          const label = document.createElement('span');
+          label.textContent = todo.title;
+          const remove = document.createElement('button');
+          remove.className = 'todo-delete';
+          remove.type = 'button';
+          remove.setAttribute('aria-label', `Delete ${todo.title}`);
+          remove.textContent = '×';
+          remove.addEventListener('click', () => {
+            todos = todos.filter(item => item.id !== todo.id);
+            saveStudyState();
+            renderTodos();
+          });
+          item.append(check, label, remove);
+          todoList.append(item);
+        }
+        todoEmpty.hidden = todos.length > 0;
+      }
+
+      function renderSchedule() {
+        scheduleGrid.replaceChildren();
+        const fragment = document.createDocumentFragment();
+        const firstDate = dateAtScheduleIndex(0);
+        const lastDate = dateAtScheduleIndex(29);
+        scheduleRange.textContent = `${formatScheduleDate(firstDate, { month: 'short', day: 'numeric' })} – ${formatScheduleDate(lastDate, { month: 'short', day: 'numeric', year: 'numeric' })}. One small focus for each day.`;
+        for (let index = 0; index < 30; index += 1) {
+          const date = dateAtScheduleIndex(index);
+          const row = document.createElement('tr');
+          const day = document.createElement('th');
+          day.className = 'schedule-table__day';
+          day.scope = 'row';
+          day.textContent = `Day ${index + 1}`;
+          const dateLabel = document.createElement('span');
+          dateLabel.className = 'schedule-table__date';
+          dateLabel.textContent = formatScheduleDate(date, { weekday: 'short', month: 'short', day: 'numeric' });
+          day.append(dateLabel);
+          row.append(day);
+          const fields = [
+            ['main', 'Main study'],
+            ['practice', 'Practice and review'],
+            ['personal', 'Personal notes']
+          ];
+          for (const [field, label] of fields) {
+            const cell = document.createElement('td');
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 160;
+            input.value = scheduleEntries[index][field];
+            input.placeholder = 'Add your plan';
+            input.setAttribute('aria-label', `${label} for day ${index + 1}, ${dateLabel.textContent}`);
+            input.addEventListener('input', () => {
+              scheduleEntries[index][field] = input.value;
+              saveStudyState();
+            });
+            cell.append(input);
+            row.append(cell);
+          }
+          fragment.append(row);
+        }
+        scheduleGrid.append(fragment);
+      }
+
+      function scheduleTextExport() {
+        const lines = [
+          'IMAGE LINK BOARD — 30-DAY STUDY SCHEDULE',
+          `START: ${scheduleStart}`,
+          ''
+        ];
+        scheduleEntries.forEach((entry, index) => {
+          const date = dateAtScheduleIndex(index);
+          lines.push(`DAY ${index + 1} — ${formatScheduleDate(date, { weekday: 'long', month: 'long', day: 'numeric' })}`);
+          lines.push(`MAIN: ${entry.main}`);
+          lines.push(`PRACTICE: ${entry.practice}`);
+          lines.push(`PERSONAL: ${entry.personal}`);
+          lines.push('');
+        });
+        return lines.join('\n');
+      }
+
+      function exportSchedule() {
+        const file = new Blob([scheduleTextExport()], { type: 'text/plain;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = `30-day-study-schedule-${scheduleStart}.txt`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(link.href);
+        scheduleImportStatus.textContent = 'Your schedule was exported as a .txt file.';
+      }
+
+      function importScheduleText(text) {
+        const entries = Array.from({ length: 30 }, () => ({ main: '', practice: '', personal: '' }));
+        const lines = String(text).replace(/\r/g, '').split('\n');
+        let activeDay = -1;
+        const importedDays = new Set();
+        let importedStart = null;
+        const fieldForLabel = label => {
+          const normalized = label.toLowerCase().replace(/[éèêë]/g, 'e').replace(/[^a-z]/g, '');
+          if (['main', 'study', 'physics', 'physique', 'pc', 'chimie'].some(value => normalized.includes(value))) return 'main';
+          if (['practice', 'review', 'math', 'mathematiques', 'mathematics', 'exercises'].some(value => normalized.includes(value))) return 'practice';
+          if (['personal', 'notes', 'gym', 'sport', 'work', 'travail'].some(value => normalized.includes(value))) return 'personal';
+          return null;
+        };
+        const addToField = (day, field, value) => {
+          if (day < 0 || day >= 30 || !value) return;
+          const current = entries[day][field];
+          entries[day][field] = `${current}${current ? ' • ' : ''}${value}`.slice(0, 160);
+        };
+        const setActiveDay = dayNumber => {
+          activeDay = Number(dayNumber) - 1;
+          if (activeDay >= 0 && activeDay < 30) importedDays.add(activeDay);
+        };
+        for (const rawLine of lines) {
+          const line = rawLine.trim().replace(/^[•*\-]\s*/, '');
+          if (!line) continue;
+          const startMatch = line.match(/^START:\s*(\d{4}-\d{2}-\d{2})\s*$/i);
+          if (startMatch) { importedStart = startMatch[1]; continue; }
+          const pipeMatch = line.match(/^(?:DAY|JOUR)?\s*(\d{1,2})\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*$/i);
+          if (pipeMatch) {
+            setActiveDay(pipeMatch[1]);
+            if (activeDay >= 0 && activeDay < 30) {
+              entries[activeDay] = { main: pipeMatch[2].slice(0, 160), practice: pipeMatch[3].slice(0, 160), personal: pipeMatch[4].slice(0, 160) };
+            }
+            continue;
+          }
+          const dayMatch = line.match(/^(?:DAY|JOUR)\s*(\d{1,2})\b\s*(.*)$/i);
+          if (dayMatch) {
+            setActiveDay(dayMatch[1]);
+            const trailer = dayMatch[2].trim();
+            const inline = trailer.replace(/^[\s:\-]+/, '');
+            if (inline && !/^[—–]/.test(trailer)) addToField(activeDay, 'main', inline);
+            continue;
+          }
+          if (activeDay < 0 || activeDay >= 30) continue;
+          const fieldMatch = line.match(/^([^:]+):\s*(.*)$/);
+          const field = fieldMatch ? fieldForLabel(fieldMatch[1]) : null;
+          if (field) addToField(activeDay, field, fieldMatch[2]);
+          else addToField(activeDay, 'main', line);
+        }
+        if (!importedDays.size) throw new Error('No schedule days were found. Add headings such as “DAY 1” or “JOUR 1” to your .txt file.');
+        scheduleEntries = entries;
+        if (importedStart && /^\d{4}-\d{2}-\d{2}$/.test(importedStart)) scheduleStart = importedStart;
+        saveStudyState();
+        renderSchedule();
+        scheduleImportStatus.textContent = `Imported ${importedDays.size} day${importedDays.size === 1 ? '' : 's'} into the matching schedule rows.`;
+      }
+
+      function nodeDimensions(node) {
+        if (node.type === 'note') return { width: NOTE_WIDTH, height: NOTE_HEIGHT };
+        if (node.type === 'color') return { width: COLOR_CARD_WIDTH, height: COLOR_CARD_HEIGHT };
+        return { width: CARD_WIDTH, height: CARD_HEIGHT };
+      }
+
+      function nodeTypeLabel(node) {
+        if (node.type === 'note') return 'Sticky note';
+        if (node.type === 'color') return 'Color card';
+        return 'Image';
+      }
+
+      function nodeColor(value, fallback) {
+        return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+      }
+
+      function makeSvgElement(name, attributes = {}) {
+        const element = document.createElementNS(SVG_NS, name);
+        Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, String(value)));
+        return element;
+      }
+
+      function openDatabase() {
+        if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB is not available.'));
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('Could not open local storage.'));
+        });
+      }
+
+      async function readSavedBoard() {
+        try {
+          const db = await database;
+          const saved = await new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readonly');
+            const request = transaction.objectStore(STORE_NAME).get('current');
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+          });
+          return saved;
+        } catch (_) {
+          try {
+            const fallback = localStorage.getItem(STORAGE_KEY);
+            return fallback ? JSON.parse(fallback) : null;
+          } catch (_) {
+            return null;
+          }
+        }
+      }
+
+      async function persistBoard() {
+        const payload = JSON.parse(JSON.stringify(workspaceState));
+        try {
+          const db = await database;
+          await new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readwrite');
+            transaction.objectStore(STORE_NAME).put(payload, 'current');
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error);
+            transaction.onabort = () => reject(transaction.error);
+          });
+        } catch (_) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          } catch (_) {
+            showToast('Your board is open, but local storage is full. Export it to keep a copy.');
+          }
+        }
+      }
+
+      function scheduleSave() {
+        if (state) state.updatedAt = new Date().toISOString();
+        window.clearTimeout(saveTimer);
+        saveTimer = window.setTimeout(() => { void persistBoard(); }, 350);
+      }
+
+      function normalizeState(raw) {
+        const clean = createDefaultState();
+        if (!raw || typeof raw !== 'object') return clean;
+        clean.id = typeof raw.id === 'string' && raw.id ? raw.id : clean.id;
+        clean.createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : clean.createdAt;
+        clean.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : clean.updatedAt;
+        clean.boardTitle = typeof raw.boardTitle === 'string' && raw.boardTitle.trim() ? raw.boardTitle.slice(0, 80) : clean.boardTitle;
+        const sourceViewport = raw.viewport && typeof raw.viewport === 'object' ? raw.viewport : {};
+        clean.viewport = {
+          x: Number.isFinite(sourceViewport.x) ? sourceViewport.x : clean.viewport.x,
+          y: Number.isFinite(sourceViewport.y) ? sourceViewport.y : clean.viewport.y,
+          zoom: Number.isFinite(sourceViewport.zoom) ? clamp(sourceViewport.zoom, MIN_ZOOM, MAX_ZOOM) : clean.viewport.zoom
+        };
+        if (Array.isArray(raw.nodes)) {
+          clean.nodes = raw.nodes
+            .filter(node => node && typeof node === 'object' && (typeof node.image === 'string' || node.type === 'note' || node.type === 'color'))
+            .map((node, index) => {
+              const type = node.type === 'note' || node.type === 'color' ? node.type : 'image';
+              const defaultTitle = type === 'note' ? 'Sticky note' : type === 'color' ? 'Color card' : 'Untitled image';
+              const fallbackColor = type === 'note' ? NOTE_COLORS[0] : COLOR_CARD_COLORS[0];
+              return {
+                id: typeof node.id === 'string' ? node.id : uid(`${type}-${index}`),
+                type,
+                image: type === 'image' ? node.image : '',
+                title: typeof node.title === 'string' ? node.title.slice(0, 100) : defaultTitle,
+                description: typeof node.description === 'string' ? node.description.slice(0, 600) : '',
+                color: type === 'image' ? '' : nodeColor(node.color, fallbackColor),
+                x: Number.isFinite(node.x) ? node.x : index * (CARD_WIDTH + 28),
+                y: Number.isFinite(node.y) ? node.y : 0
+              };
+            });
+        }
+        const nodeIds = new Set(clean.nodes.map(node => node.id));
+        if (Array.isArray(raw.edges)) {
+          clean.edges = raw.edges
+            .filter(edge => edge && nodeIds.has(edge.source) && nodeIds.has(edge.target) && edge.source !== edge.target)
+            .map((edge, index) => ({
+              id: typeof edge.id === 'string' ? edge.id : uid(`link-${index}`),
+              source: edge.source,
+              target: edge.target,
+              title: typeof edge.title === 'string' ? edge.title.slice(0, 100) : ''
+            }));
+        }
+        return clean;
+      }
+
+      function normalizeWorkspace(raw) {
+        if (raw && typeof raw === 'object' && Array.isArray(raw.tables)) {
+          const tables = raw.tables.map(normalizeState);
+          const safeTables = tables.length ? tables : [createDefaultState()];
+          const requestedId = typeof raw.activeTableId === 'string' ? raw.activeTableId : '';
+          const activeTableId = safeTables.some(table => table.id === requestedId) ? requestedId : safeTables[0].id;
+          return { version: 2, activeTableId, tables: safeTables };
+        }
+        const legacyTable = normalizeState(raw);
+        return { version: 2, activeTableId: legacyTable.id, tables: [legacyTable] };
+      }
+
+      function getActiveTable() {
+        return workspaceState.tables.find(table => table.id === workspaceState.activeTableId) || workspaceState.tables[0];
+      }
+
+      function displayTableName(table) {
+        return table?.boardTitle?.trim() || 'Untitled table';
+      }
+
+      function closeTablePanel() {
+        tablePanel.hidden = true;
+        tablePickerButton.setAttribute('aria-expanded', 'false');
+        navTablesButton.setAttribute('aria-expanded', 'false');
+      }
+
+      function openTablePanel() {
+        closeQuickGuide();
+        menuPanel.hidden = true;
+        menuButton.setAttribute('aria-expanded', 'false');
+        renderTableManager();
+        tablePanel.hidden = false;
+        tablePickerButton.setAttribute('aria-expanded', 'true');
+        navTablesButton.setAttribute('aria-expanded', 'true');
+      }
+
+      function closeQuickGuide() {
+        quickGuide.hidden = true;
+        navGuideButton.setAttribute('aria-expanded', 'false');
+      }
+
+      function openQuickGuide() {
+        closeTablePanel();
+        menuPanel.hidden = true;
+        menuButton.setAttribute('aria-expanded', 'false');
+        quickGuide.hidden = false;
+        navGuideButton.setAttribute('aria-expanded', 'true');
+        quickGuide.focus();
+      }
+
+      function resetTableInteraction() {
+        selected = null;
+        interaction = null;
+        linkingFrom = null;
+        linkMode = false;
+        suppressNodeClick = null;
+        document.body.classList.remove('is-dragging');
+        syncLinkMode();
+      }
+
+      function renderTableManager() {
+        activeTableName.textContent = displayTableName(state);
+        navTableCount.textContent = `${workspaceState.tables.length} table${workspaceState.tables.length === 1 ? '' : 's'}`;
+        tableList.replaceChildren();
+        workspaceState.tables.forEach(table => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'table-list__item';
+          item.dataset.tableId = table.id;
+          item.setAttribute('aria-current', String(table.id === workspaceState.activeTableId));
+
+          const name = document.createElement('span');
+          name.className = 'table-list__name';
+          name.textContent = displayTableName(table);
+          const meta = document.createElement('span');
+          meta.className = 'table-list__meta';
+          meta.textContent = `${table.nodes.length} item${table.nodes.length === 1 ? '' : 's'}`;
+          item.append(name, meta);
+          item.addEventListener('click', () => switchTable(table.id));
+          tableList.append(item);
+        });
+      }
+
+      function refreshActiveTableName() {
+        activeTableName.textContent = displayTableName(state);
+        const item = tableList.querySelector(`[data-table-id="${CSS.escape(state.id)}"]`);
+        const name = item?.querySelector('.table-list__name');
+        if (name) name.textContent = displayTableName(state);
+      }
+
+      function nextTableName() {
+        let number = workspaceState.tables.length + 1;
+        let name = `Table ${number}`;
+        const names = new Set(workspaceState.tables.map(table => displayTableName(table).toLowerCase()));
+        while (names.has(name.toLowerCase())) {
+          number += 1;
+          name = `Table ${number}`;
+        }
+        return name;
+      }
+
+      function createNewTable() {
+        const table = createDefaultState(nextTableName());
+        workspaceState.tables.push(table);
+        workspaceState.activeTableId = table.id;
+        state = table;
+        resetTableInteraction();
+        closeTablePanel();
+        renderAll();
+        scheduleSave();
+        showToast('New table created. Your older tables are still saved in the table picker.');
+        window.requestAnimationFrame(() => {
+          boardTitle.focus();
+          boardTitle.select();
+        });
+      }
+
+      function switchTable(id) {
+        const nextTable = workspaceState.tables.find(table => table.id === id);
+        if (!nextTable || nextTable.id === workspaceState.activeTableId) {
+          closeTablePanel();
+          return;
+        }
+        workspaceState.activeTableId = nextTable.id;
+        state = nextTable;
+        resetTableInteraction();
+        closeTablePanel();
+        renderAll();
+        scheduleSave();
+        showToast(`${displayTableName(nextTable)} opened.`);
+      }
+
+      function findNode(id) {
+        return state.nodes.find(node => node.id === id) || null;
+      }
+
+      function findEdge(id) {
+        return state.edges.find(edge => edge.id === id) || null;
+      }
+
+      function renderAll() {
+        boardTitle.value = state.boardTitle;
+        renderTableManager();
+        renderWorld();
+        renderNodes();
+        drawEdges();
+        renderSelection();
+        emptyState.hidden = state.nodes.length > 0;
+      }
+
+      function renderWorld() {
+        const { x, y, zoom } = state.viewport;
+        world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
+        zoomReadout.value = `${Math.round(zoom * 100)}%`;
+        zoomReadout.textContent = `${Math.round(zoom * 100)}%`;
+      }
+
+      function renderNodes() {
+        world.replaceChildren();
+        state.nodes.forEach(node => {
+          const kind = node.type === 'note' || node.type === 'color' ? node.type : 'image';
+          const dimensions = nodeDimensions(node);
+          const card = document.createElement('article');
+          card.className = `node-card${kind === 'image' ? '' : ` ${kind}-card`}`;
+          card.dataset.nodeId = node.id;
+          card.tabIndex = 0;
+          card.style.left = `${node.x}px`;
+          card.style.top = `${node.y}px`;
+          card.style.width = `${dimensions.width}px`;
+          card.style.height = `${dimensions.height}px`;
+          if (kind !== 'image') card.style.setProperty('--node-color', node.color);
+          if (selected && selected.type === 'node' && selected.id === node.id) card.classList.add('selected');
+          if (linkingFrom === node.id) card.classList.add('link-source');
+          card.setAttribute('aria-label', `${node.title || nodeTypeLabel(node)} ${nodeTypeLabel(node).toLowerCase()}`);
+
+          const deleteButton = document.createElement('button');
+          deleteButton.type = 'button';
+          deleteButton.className = 'node-delete';
+          deleteButton.setAttribute('aria-label', `Delete ${node.title || nodeTypeLabel(node)}`);
+          deleteButton.textContent = '\u00d7';
+          deleteButton.addEventListener('pointerdown', event => event.stopPropagation());
+          deleteButton.addEventListener('click', event => {
+            event.stopPropagation();
+            removeNode(node.id);
+          });
+
+          const connectButton = document.createElement('button');
+          connectButton.type = 'button';
+          connectButton.className = 'connection-handle';
+          connectButton.setAttribute('aria-label', `Drag to connect ${node.title || nodeTypeLabel(node)} to another item`);
+          connectButton.addEventListener('pointerdown', event => beginConnection(event, node.id));
+
+          if (kind === 'image') {
+            const imageShell = document.createElement('div');
+            imageShell.className = 'image-shell';
+            const image = document.createElement('img');
+            image.src = node.image;
+            image.alt = node.title || 'Board image';
+            image.draggable = false;
+
+            const caption = document.createElement('label');
+            caption.className = 'node-caption';
+            const titleInput = document.createElement('input');
+            titleInput.className = 'node-title';
+            titleInput.type = 'text';
+            titleInput.maxLength = 100;
+            titleInput.value = node.title;
+            titleInput.placeholder = 'Image title';
+            titleInput.setAttribute('aria-label', 'Image title');
+            titleInput.addEventListener('pointerdown', event => event.stopPropagation());
+            titleInput.addEventListener('click', event => event.stopPropagation());
+            titleInput.addEventListener('input', () => {
+              node.title = titleInput.value;
+              image.alt = node.title || 'Board image';
+              card.setAttribute('aria-label', `${node.title || 'Untitled image'} image`);
+              if (selected && selected.type === 'node' && selected.id === node.id && document.activeElement !== inspectorInput) inspectorInput.value = node.title;
+              scheduleSave();
+            });
+            caption.append(titleInput);
+            imageShell.append(image, deleteButton, connectButton);
+            card.append(imageShell, caption);
+          } else {
+            const content = document.createElement('div');
+            content.className = 'node-content';
+            const kindLabel = document.createElement('p');
+            kindLabel.className = 'node-kind';
+            kindLabel.textContent = nodeTypeLabel(node);
+            const titleInput = document.createElement('input');
+            titleInput.className = 'node-title';
+            titleInput.type = 'text';
+            titleInput.maxLength = 100;
+            titleInput.value = node.title;
+            titleInput.placeholder = kind === 'note' ? 'Note title' : 'Card title';
+            titleInput.setAttribute('aria-label', `${nodeTypeLabel(node)} title`);
+            titleInput.addEventListener('pointerdown', event => event.stopPropagation());
+            titleInput.addEventListener('click', event => event.stopPropagation());
+            titleInput.addEventListener('input', () => {
+              node.title = titleInput.value;
+              card.setAttribute('aria-label', `${node.title || nodeTypeLabel(node)} ${nodeTypeLabel(node).toLowerCase()}`);
+              if (selected && selected.type === 'node' && selected.id === node.id && document.activeElement !== inspectorInput) inspectorInput.value = node.title;
+              scheduleSave();
+            });
+            const descriptionInput = document.createElement('textarea');
+            descriptionInput.className = 'node-description';
+            descriptionInput.maxLength = 600;
+            descriptionInput.value = node.description || '';
+            descriptionInput.placeholder = kind === 'note' ? 'Write your note here...' : 'Add a description...';
+            descriptionInput.setAttribute('aria-label', `${nodeTypeLabel(node)} description`);
+            descriptionInput.addEventListener('pointerdown', event => event.stopPropagation());
+            descriptionInput.addEventListener('click', event => event.stopPropagation());
+            descriptionInput.addEventListener('input', () => {
+              node.description = descriptionInput.value;
+              if (selected && selected.type === 'node' && selected.id === node.id && document.activeElement !== inspectorDescription) inspectorDescription.value = node.description;
+              scheduleSave();
+            });
+            const palette = document.createElement('div');
+            palette.className = 'node-palette';
+            const colors = kind === 'note' ? NOTE_COLORS : COLOR_CARD_COLORS;
+            colors.forEach(color => {
+              const colorButton = document.createElement('button');
+              colorButton.type = 'button';
+              colorButton.className = 'node-color-button';
+              colorButton.style.setProperty('--swatch', color);
+              colorButton.setAttribute('aria-label', `Set ${nodeTypeLabel(node).toLowerCase()} color`);
+              colorButton.setAttribute('aria-pressed', String(node.color === color));
+              colorButton.addEventListener('click', event => {
+                event.stopPropagation();
+                node.color = color;
+                card.style.setProperty('--node-color', color);
+                palette.querySelectorAll('.node-color-button').forEach(button => button.setAttribute('aria-pressed', String(button === colorButton)));
+                scheduleSave();
+              });
+              palette.append(colorButton);
+            });
+            content.append(kindLabel, titleInput, descriptionInput, palette);
+            card.append(content, deleteButton, connectButton);
+          }
+
+          card.addEventListener('pointerdown', event => beginNodeDrag(event, node.id));
+          card.addEventListener('click', event => {
+            event.stopPropagation();
+            if (suppressNodeClick === node.id) return;
+            onNodeClick(node.id);
+          });
+          card.addEventListener('keydown', event => {
+            if (event.target !== card) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onNodeClick(node.id);
+            }
+          });
+          world.append(card);
+        });
+      }
+
+      function updateNodePosition(node) {
+        const card = world.querySelector(`[data-node-id="${CSS.escape(node.id)}"]`);
+        if (card) {
+          card.style.left = `${node.x}px`;
+          card.style.top = `${node.y}px`;
+        }
+      }
+
+      function refreshNodeClasses() {
+        world.querySelectorAll('.node-card').forEach(card => {
+          const id = card.dataset.nodeId;
+          card.classList.toggle('selected', Boolean(selected && selected.type === 'node' && selected.id === id));
+          card.classList.toggle('link-source', linkingFrom === id);
+        });
+      }
+
+      function screenPointForWorld(point) {
+        return {
+          x: state.viewport.x + point.x * state.viewport.zoom,
+          y: state.viewport.y + point.y * state.viewport.zoom
+        };
+      }
+
+      function worldPointForScreen(clientX, clientY) {
+        const rect = workspace.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left - state.viewport.x) / state.viewport.zoom,
+          y: (clientY - rect.top - state.viewport.y) / state.viewport.zoom
+        };
+      }
+
+      function edgeEndpoints(source, target) {
+        const sourceSize = nodeDimensions(source);
+        const targetSize = nodeDimensions(target);
+        const sourceCentre = { x: source.x + sourceSize.width / 2, y: source.y + sourceSize.height / 2 };
+        const targetCentre = { x: target.x + targetSize.width / 2, y: target.y + targetSize.height / 2 };
+        const goesRight = targetCentre.x >= sourceCentre.x;
+        return {
+          start: { x: source.x + (goesRight ? sourceSize.width : 0), y: source.y + Math.min(31, sourceSize.height / 2) },
+          end: { x: target.x + (goesRight ? 0 : targetSize.width), y: target.y + Math.min(31, targetSize.height / 2) }
+        };
+      }
+
+      function curveForPoints(startWorld, endWorld) {
+        const start = screenPointForWorld(startWorld);
+        const end = screenPointForWorld(endWorld);
+        const distance = Math.max(56, Math.abs(end.x - start.x) * 0.46);
+        const direction = end.x >= start.x ? 1 : -1;
+        const c1 = { x: start.x + distance * direction, y: start.y };
+        const c2 = { x: end.x - distance * direction, y: end.y };
+        const d = `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} C ${c1.x.toFixed(2)} ${c1.y.toFixed(2)}, ${c2.x.toFixed(2)} ${c2.y.toFixed(2)}, ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+        const midpoint = {
+          x: (start.x + 3 * c1.x + 3 * c2.x + end.x) / 8,
+          y: (start.y + 3 * c1.y + 3 * c2.y + end.y) / 8
+        };
+        return { d, midpoint };
+      }
+
+      function drawEdges() {
+        const rect = workspace.getBoundingClientRect();
+        edgeLayer.setAttribute('viewBox', `0 0 ${Math.max(rect.width, 1)} ${Math.max(rect.height, 1)}`);
+        edgeLayer.replaceChildren();
+
+        state.edges.forEach(edge => {
+          const source = findNode(edge.source);
+          const target = findNode(edge.target);
+          if (!source || !target) return;
+          const { start, end } = edgeEndpoints(source, target);
+          const curve = curveForPoints(start, end);
+          const group = makeSvgElement('g', { 'data-edge-id': edge.id });
+          const visible = makeSvgElement('path', { d: curve.d, class: `edge-visible${selected && selected.type === 'edge' && selected.id === edge.id ? ' selected' : ''}` });
+          const hit = makeSvgElement('path', { d: curve.d, class: 'edge-hit', tabindex: '0', role: 'button', 'aria-label': `Select link ${edge.title || 'without a title'}` });
+          hit.addEventListener('pointerdown', event => event.stopPropagation());
+          hit.addEventListener('click', event => {
+            event.stopPropagation();
+            setSelected({ type: 'edge', id: edge.id });
+          });
+          hit.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              setSelected({ type: 'edge', id: edge.id });
+            }
+          });
+          group.append(visible, hit);
+          if (edge.title.trim()) {
+            const labelWidth = clamp(edge.title.length * 7.2 + 20, 58, 210);
+            const label = makeSvgElement('g', { class: 'edge-label', tabindex: '0', role: 'button', 'aria-label': `Edit link title ${edge.title}` });
+            const labelRect = makeSvgElement('rect', { x: curve.midpoint.x - labelWidth / 2, y: curve.midpoint.y - 12, width: labelWidth, height: 24, rx: 12 });
+            const labelText = makeSvgElement('text', { x: curve.midpoint.x, y: curve.midpoint.y + 0.5, 'text-anchor': 'middle' });
+            labelText.textContent = edge.title;
+            label.append(labelRect, labelText);
+            label.addEventListener('pointerdown', event => event.stopPropagation());
+            label.addEventListener('click', event => {
+              event.stopPropagation();
+              setSelected({ type: 'edge', id: edge.id });
+            });
+            group.append(label);
+          }
+          edgeLayer.append(group);
+        });
+
+        if (interaction && interaction.type === 'connecting') {
+          const source = findNode(interaction.sourceId);
+          if (source) {
+            const sourceSize = nodeDimensions(source);
+            const start = { x: source.x + sourceSize.width, y: source.y + Math.min(31, sourceSize.height / 2) };
+            const curve = curveForPoints(start, interaction.currentPoint);
+            edgeLayer.append(makeSvgElement('path', { d: curve.d, class: 'edge-temp' }));
+          }
+        }
+      }
+
+      function renderSelection() {
+        refreshNodeClasses();
+        if (!selected) {
+          inspector.hidden = true;
+          return;
+        }
+        if (selected.type === 'node') {
+          const node = findNode(selected.id);
+          if (!node) { selected = null; inspector.hidden = true; return; }
+          const label = nodeTypeLabel(node);
+          inspector.hidden = false;
+          inspectorHeading.textContent = `Selected ${label.toLowerCase()}`;
+          inspectorLabel.firstChild.textContent = 'Title';
+          inspectorInput.value = node.title;
+          inspectorInput.placeholder = `${label} title`;
+          inspectorDescriptionLabel.hidden = false;
+          inspectorDescription.value = node.description || '';
+          inspectorDescription.placeholder = node.type === 'image' ? 'Optional image description' : `Describe this ${label.toLowerCase()}`;
+          inspectorHelp.textContent = node.type === 'image'
+            ? 'Drag the image to move it. Add an optional description here, or drag its cyan + handle onto another item to create a link.'
+            : 'Drag this item to move it. Edit its description here or directly on the card, then use its cyan + handle to create a link.';
+          deleteSelectionButton.textContent = `Delete ${label.toLowerCase()}`;
+        } else {
+          const edge = findEdge(selected.id);
+          if (!edge) { selected = null; inspector.hidden = true; return; }
+          inspector.hidden = false;
+          inspectorHeading.textContent = 'Selected link';
+          inspectorLabel.firstChild.textContent = 'Link title';
+          inspectorInput.value = edge.title;
+          inspectorInput.placeholder = 'For example: inspiration';
+          inspectorDescriptionLabel.hidden = true;
+          inspectorDescription.value = '';
+          inspectorHelp.textContent = 'Give this line a label, or leave it blank for an untitled connection.';
+          deleteSelectionButton.textContent = 'Delete link';
+        }
+      }
+
+      function setSelected(next) {
+        selected = next;
+        drawEdges();
+        renderSelection();
+      }
+
+      function onNodeClick(id) {
+        if (linkMode) {
+          if (!linkingFrom) {
+            linkingFrom = id;
+            setSelected({ type: 'node', id });
+            showToast('Now choose the item you want to link to.');
+          } else if (linkingFrom !== id) {
+            addEdge(linkingFrom, id);
+            linkingFrom = id;
+            refreshNodeClasses();
+            showToast('Linked. Choose another item to keep linking, or turn off Link items.');
+          }
+          refreshNodeClasses();
+          drawEdges();
+          return;
+        }
+        setSelected({ type: 'node', id });
+      }
+
+      function beginNodeDrag(event, id) {
+        if (event.button !== 0 || event.target.closest('input, textarea, button')) return;
+        event.stopPropagation();
+        const node = findNode(id);
+        if (!node) return;
+        const point = worldPointForScreen(event.clientX, event.clientY);
+        interaction = {
+          type: 'node-drag',
+          id,
+          offsetX: point.x - node.x,
+          offsetY: point.y - node.y,
+          startX: event.clientX,
+          startY: event.clientY,
+          moved: false
+        };
+        setSelected({ type: 'node', id });
+        document.body.classList.add('is-dragging');
+      }
+
+      function beginConnection(event, sourceId) {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const point = worldPointForScreen(event.clientX, event.clientY);
+        interaction = { type: 'connecting', sourceId, currentPoint: point };
+        linkingFrom = sourceId;
+        setSelected({ type: 'node', id: sourceId });
+        document.body.classList.add('is-dragging');
+        drawEdges();
+      }
+
+      function beginPan(event) {
+        if (event.button !== 0 || event.target.closest('button, input, .node-card, .edge-hit, .edge-label, .inspector')) return;
+        interaction = {
+          type: 'pan',
+          startX: event.clientX,
+          startY: event.clientY,
+          originX: state.viewport.x,
+          originY: state.viewport.y
+        };
+        document.body.classList.add('is-dragging');
+      }
+
+      function moveInteraction(event) {
+        if (!interaction) return;
+        if (interaction.type === 'pan') {
+          state.viewport.x = interaction.originX + event.clientX - interaction.startX;
+          state.viewport.y = interaction.originY + event.clientY - interaction.startY;
+          renderWorld();
+          drawEdges();
+          return;
+        }
+        if (interaction.type === 'node-drag') {
+          const node = findNode(interaction.id);
+          if (!node) return;
+          const point = worldPointForScreen(event.clientX, event.clientY);
+          node.x = point.x - interaction.offsetX;
+          node.y = point.y - interaction.offsetY;
+          if (Math.abs(event.clientX - interaction.startX) > 3 || Math.abs(event.clientY - interaction.startY) > 3) interaction.moved = true;
+          updateNodePosition(node);
+          drawEdges();
+          return;
+        }
+        if (interaction.type === 'connecting') {
+          interaction.currentPoint = worldPointForScreen(event.clientX, event.clientY);
+          drawEdges();
+        }
+      }
+
+      function finishInteraction(event) {
+        if (!interaction) return;
+        const finished = interaction;
+        interaction = null;
+        document.body.classList.remove('is-dragging');
+        if (finished.type === 'connecting') {
+          const targetCard = document.elementFromPoint(event.clientX, event.clientY)?.closest('.node-card');
+          const targetId = targetCard ? targetCard.dataset.nodeId : null;
+          if (targetId && targetId !== finished.sourceId) {
+            addEdge(finished.sourceId, targetId);
+            linkingFrom = targetId;
+            linkMode = true;
+            syncLinkMode();
+            showToast('Linked. You can choose another item to continue linking.');
+          } else {
+            linkingFrom = finished.sourceId;
+            linkMode = true;
+            syncLinkMode();
+            showToast('Choose a second item to finish the link.');
+          }
+          refreshNodeClasses();
+          drawEdges();
+          return;
+        }
+        if (finished.type === 'node-drag') {
+          if (finished.moved) {
+            suppressNodeClick = finished.id;
+            window.setTimeout(() => { suppressNodeClick = null; }, 0);
+            scheduleSave();
+          }
+        }
+        if (finished.type === 'pan') scheduleSave();
+      }
+
+      function addEdge(source, target) {
+        if (!findNode(source) || !findNode(target) || source === target) return;
+        const exists = state.edges.some(edge => edge.source === source && edge.target === target);
+        if (exists) {
+          const existing = state.edges.find(edge => edge.source === source && edge.target === target);
+          setSelected({ type: 'edge', id: existing.id });
+          showToast('Those images are already linked.');
+          return;
+        }
+        const edge = { id: uid('link'), source, target, title: '' };
+        state.edges.push(edge);
+        setSelected({ type: 'edge', id: edge.id });
+        scheduleSave();
+      }
+
+      function removeNode(id) {
+        const node = findNode(id);
+        if (!node) return;
+        state.nodes = state.nodes.filter(item => item.id !== id);
+        state.edges = state.edges.filter(edge => edge.source !== id && edge.target !== id);
+        if (linkingFrom === id) linkingFrom = null;
+        if (selected && ((selected.type === 'node' && selected.id === id) || selected.type === 'edge' && !findEdge(selected.id))) selected = null;
+        renderAll();
+        scheduleSave();
+        showToast(`${nodeTypeLabel(node)} removed.`);
+      }
+
+      function removeEdge(id) {
+        const edge = findEdge(id);
+        if (!edge) return;
+        state.edges = state.edges.filter(item => item.id !== id);
+        if (selected && selected.type === 'edge' && selected.id === id) selected = null;
+        drawEdges();
+        renderSelection();
+        scheduleSave();
+        showToast('Link removed.');
+      }
+
+      function setZoom(nextZoom, focusX, focusY) {
+        const rect = workspace.getBoundingClientRect();
+        const zoom = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
+        const screenX = Number.isFinite(focusX) ? focusX : rect.width / 2;
+        const screenY = Number.isFinite(focusY) ? focusY : rect.height / 2;
+        const worldX = (screenX - state.viewport.x) / state.viewport.zoom;
+        const worldY = (screenY - state.viewport.y) / state.viewport.zoom;
+        state.viewport.zoom = zoom;
+        state.viewport.x = screenX - worldX * zoom;
+        state.viewport.y = screenY - worldY * zoom;
+        renderWorld();
+        drawEdges();
+        scheduleSave();
+      }
+
+      function fitBoard() {
+        if (!state.nodes.length) {
+          state.viewport = { x: Math.round(workspace.clientWidth / 2), y: Math.round(workspace.clientHeight / 2), zoom: 1 };
+          renderWorld();
+          drawEdges();
+          scheduleSave();
+          return;
+        }
+        const margin = 100;
+        const minX = Math.min(...state.nodes.map(node => node.x));
+        const minY = Math.min(...state.nodes.map(node => node.y));
+        const maxX = Math.max(...state.nodes.map(node => node.x + nodeDimensions(node).width));
+        const maxY = Math.max(...state.nodes.map(node => node.y + nodeDimensions(node).height));
+        const width = Math.max(maxX - minX, 1);
+        const height = Math.max(maxY - minY, 1);
+        const zoom = clamp(Math.min((workspace.clientWidth - margin * 2) / width, (workspace.clientHeight - margin * 2) / height), MIN_ZOOM, 1.7);
+        state.viewport.zoom = zoom;
+        state.viewport.x = (workspace.clientWidth - width * zoom) / 2 - minX * zoom;
+        state.viewport.y = (workspace.clientHeight - height * zoom) / 2 - minY * zoom;
+        renderWorld();
+        drawEdges();
+        scheduleSave();
+      }
+
+      function syncLinkMode() {
+        linkModeButton.classList.toggle('active', linkMode);
+        linkModeButton.setAttribute('aria-pressed', String(linkMode));
+        linkModeButton.querySelector('.action-text').textContent = linkMode ? 'Choose items' : 'Link items';
+      }
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add('visible');
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => toast.classList.remove('visible'), 3200);
+      }
+
+      function fileToDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error || new Error('Unable to read image.'));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function filenameToTitle(name) {
+        return name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim().slice(0, 100) || 'Untitled image';
+      }
+
+      function addCanvasItem(type) {
+        const dimensions = nodeDimensions({ type });
+        const rect = workspace.getBoundingClientRect();
+        const title = type === 'note' ? 'Sticky note' : 'Color card';
+        const color = type === 'note' ? NOTE_COLORS[0] : COLOR_CARD_COLORS[0];
+        const node = {
+          id: uid(type),
+          type,
+          image: '',
+          title,
+          description: '',
+          color,
+          x: (rect.width / 2 - state.viewport.x) / state.viewport.zoom - dimensions.width / 2,
+          y: (rect.height / 2 - state.viewport.y) / state.viewport.zoom - dimensions.height / 2
+        };
+        state.nodes.push(node);
+        selected = { type: 'node', id: node.id };
+        renderAll();
+        scheduleSave();
+        showToast(`${nodeTypeLabel(node)} added. Write directly on it or use the description panel.`);
+        window.requestAnimationFrame(() => world.querySelector(`[data-node-id="${CSS.escape(node.id)}"] .node-title`)?.focus());
+      }
+
+      async function addFiles(fileList, dropPoint = null) {
+        const files = Array.from(fileList || []).filter(file => file.type && file.type.startsWith('image/'));
+        if (!files.length) {
+          showToast('Please choose image files.');
+          return;
+        }
+        const rect = workspace.getBoundingClientRect();
+        const start = dropPoint || {
+          x: (rect.width / 2 - state.viewport.x) / state.viewport.zoom - CARD_WIDTH / 2,
+          y: (rect.height / 2 - state.viewport.y) / state.viewport.zoom - CARD_HEIGHT / 2
+        };
+        addImagesButton.disabled = true;
+        addImagesButton.querySelector('.action-text').textContent = 'Adding…';
+        let added = 0;
+        for (let index = 0; index < files.length; index += 1) {
+          try {
+            const image = await fileToDataUrl(files[index]);
+            const column = index % 4;
+            const row = Math.floor(index / 4);
+            state.nodes.push({
+              id: uid('image'),
+              type: 'image',
+              image,
+              title: filenameToTitle(files[index].name),
+              description: '',
+              color: '',
+              x: start.x + column * (CARD_WIDTH + 32),
+              y: start.y + row * (CARD_HEIGHT + 32)
+            });
+            added += 1;
+          } catch (_) {
+            // Keep processing the remaining images.
+          }
+        }
+        addImagesButton.disabled = false;
+        addImagesButton.querySelector('.action-text').textContent = 'Add images';
+        if (added) {
+          renderAll();
+          scheduleSave();
+          showToast(`${added} image${added === 1 ? '' : 's'} added. Drag them wherever you need.`);
+        } else {
+          showToast('Those images could not be read. Try different files.');
+        }
+      }
+
+      function exportBoard() {
+        const payload = { ...workspaceState, exportedAt: new Date().toISOString(), app: 'Image Link Board' };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'image-link-tables.json';
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        menuPanel.hidden = true;
+        menuButton.setAttribute('aria-expanded', 'false');
+        showToast('All tables exported as a JSON file.');
+      }
+
+      async function importBoard(file) {
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const incoming = normalizeWorkspace(JSON.parse(text));
+          const incomingItemCount = incoming.tables.reduce((count, table) => count + table.nodes.length, 0);
+          const hasExistingItems = workspaceState.tables.some(table => table.nodes.length > 0);
+          if (!incomingItemCount && !confirm('This file does not contain canvas items. Replace your saved tables anyway?')) return;
+          if (hasExistingItems && !confirm('Importing will replace every table currently saved here. Continue?')) return;
+          workspaceState = incoming;
+          state = getActiveTable();
+          resetTableInteraction();
+          renderAll();
+          await persistBoard();
+          showToast(`${workspaceState.tables.length} table${workspaceState.tables.length === 1 ? '' : 's'} imported and saved locally.`);
+        } catch (_) {
+          showToast('That file is not a valid Image Link Board export.');
+        } finally {
+          importInput.value = '';
+          menuPanel.hidden = true;
+          menuButton.setAttribute('aria-expanded', 'false');
+        }
+      }
+
+      workspace.addEventListener('pointerdown', beginPan);
+      window.addEventListener('pointermove', moveInteraction);
+      window.addEventListener('pointerup', finishInteraction);
+      window.addEventListener('pointercancel', finishInteraction);
+      workspace.addEventListener('wheel', event => {
+        event.preventDefault();
+        const rect = workspace.getBoundingClientRect();
+        const factor = Math.exp(-event.deltaY * 0.0013);
+        setZoom(state.viewport.zoom * factor, event.clientX - rect.left, event.clientY - rect.top);
+      }, { passive: false });
+
+      boardTitle.addEventListener('input', () => {
+        state.boardTitle = boardTitle.value.slice(0, 80);
+        refreshActiveTableName();
+        scheduleSave();
+      });
+      addImagesButton.addEventListener('click', () => imageInput.click());
+      emptyAddButton.addEventListener('click', () => imageInput.click());
+      quickAddImageButton.addEventListener('click', () => imageInput.click());
+      addNoteButton.addEventListener('click', () => addCanvasItem('note'));
+      addColorButton.addEventListener('click', () => addCanvasItem('color'));
+      imageInput.addEventListener('change', event => { void addFiles(event.target.files); event.target.value = ''; });
+
+      linkModeButton.addEventListener('click', () => {
+        linkMode = !linkMode;
+        if (!linkMode) linkingFrom = null;
+        syncLinkMode();
+        refreshNodeClasses();
+        drawEdges();
+        showToast(linkMode ? 'Choose the first item to link.' : 'Link mode turned off.');
+      });
+      fitBoardButton.addEventListener('click', fitBoard);
+      zoomOutButton.addEventListener('click', () => setZoom(state.viewport.zoom / 1.2));
+      zoomInButton.addEventListener('click', () => setZoom(state.viewport.zoom * 1.2));
+
+      inspectorInput.addEventListener('input', () => {
+        if (!selected) return;
+        if (selected.type === 'node') {
+          const node = findNode(selected.id);
+          if (!node) return;
+          node.title = inspectorInput.value;
+          const card = world.querySelector(`[data-node-id="${CSS.escape(node.id)}"]`);
+          const cardInput = card?.querySelector('.node-title');
+          const cardImage = card?.querySelector('img');
+          if (cardInput && document.activeElement !== cardInput) cardInput.value = node.title;
+          if (cardImage) cardImage.alt = node.title || 'Board image';
+          if (card) card.setAttribute('aria-label', `${node.title || nodeTypeLabel(node)} ${nodeTypeLabel(node).toLowerCase()}`);
+        } else {
+          const edge = findEdge(selected.id);
+          if (!edge) return;
+          edge.title = inspectorInput.value;
+          drawEdges();
+        }
+        scheduleSave();
+      });
+      inspectorDescription.addEventListener('input', () => {
+        if (!selected || selected.type !== 'node') return;
+        const node = findNode(selected.id);
+        if (!node) return;
+        node.description = inspectorDescription.value;
+        const card = world.querySelector(`[data-node-id="${CSS.escape(node.id)}"]`);
+        const descriptionInput = card?.querySelector('.node-description');
+        if (descriptionInput && document.activeElement !== descriptionInput) descriptionInput.value = node.description;
+        scheduleSave();
+      });
+      deleteSelectionButton.addEventListener('click', () => {
+        if (!selected) return;
+        if (selected.type === 'node') removeNode(selected.id);
+        else removeEdge(selected.id);
+      });
+
+      menuButton.addEventListener('click', event => {
+        event.stopPropagation();
+        closeQuickGuide();
+        closeTablePanel();
+        menuPanel.hidden = !menuPanel.hidden;
+        menuButton.setAttribute('aria-expanded', String(!menuPanel.hidden));
+      });
+      menuPanel.addEventListener('click', event => event.stopPropagation());
+      tablePickerButton.addEventListener('click', event => {
+        event.stopPropagation();
+        if (tablePanel.hidden) openTablePanel();
+        else closeTablePanel();
+      });
+      tablePanel.addEventListener('click', event => event.stopPropagation());
+      createTableButton.addEventListener('click', createNewTable);
+      openBoardButton.addEventListener('click', () => showView('board'));
+      openStudyButton.addEventListener('click', () => showView('study'));
+      openScheduleButton.addEventListener('click', () => showView('schedule'));
+      homeFromBoardButton.addEventListener('click', () => showView('home'));
+      homeFromStudyButton.addEventListener('click', () => showView('home'));
+      scheduleFromStudyButton.addEventListener('click', () => showView('schedule'));
+      boardFromStudyButton.addEventListener('click', () => showView('board'));
+      homeFromScheduleButton.addEventListener('click', () => showView('home'));
+      studyFromScheduleButton.addEventListener('click', () => showView('study'));
+      boardFromScheduleButton.addEventListener('click', () => showView('board'));
+      navCanvasButton.addEventListener('click', () => {
+        closeQuickGuide();
+        closeTablePanel();
+        menuPanel.hidden = true;
+        menuButton.setAttribute('aria-expanded', 'false');
+        workspace.focus({ preventScroll: true });
+      });
+      navStudyButton.addEventListener('click', () => {
+        closeQuickGuide();
+        closeTablePanel();
+        menuPanel.hidden = true;
+        menuButton.setAttribute('aria-expanded', 'false');
+        showView('study');
+      });
+      navScheduleButton.addEventListener('click', () => {
+        closeQuickGuide();
+        closeTablePanel();
+        menuPanel.hidden = true;
+        menuButton.setAttribute('aria-expanded', 'false');
+        showView('schedule');
+      });
+      navTablesButton.addEventListener('click', event => {
+        event.stopPropagation();
+        if (tablePanel.hidden) openTablePanel();
+        else closeTablePanel();
+      });
+      navGuideButton.addEventListener('click', event => {
+        event.stopPropagation();
+        if (quickGuide.hidden) openQuickGuide();
+        else closeQuickGuide();
+      });
+      guideCloseButton.addEventListener('click', closeQuickGuide);
+      quickGuide.addEventListener('click', event => event.stopPropagation());
+      timerStartButton.addEventListener('click', startTimer);
+      timerPauseButton.addEventListener('click', stopTimer);
+      timerResetButton.addEventListener('click', () => {
+        stopTimer();
+        timerSeconds = 25 * 60;
+        renderTimer();
+        saveStudyState();
+      });
+      todoForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const title = todoInput.value.trim();
+        if (!title) return;
+        todos.push({ id: uid('todo'), title, done: false });
+        todoInput.value = '';
+        saveStudyState();
+        renderTodos();
+      });
+      resetScheduleButton.addEventListener('click', () => {
+        scheduleStart = localDateString(new Date());
+        scheduleEntries = Array.from({ length: 30 }, () => ({ main: '', practice: '', personal: '' }));
+        saveStudyState();
+        renderSchedule();
+        scheduleImportStatus.textContent = 'A new 30-day schedule is ready.';
+      });
+      importScheduleButton.addEventListener('click', () => importScheduleInput.click());
+      exportScheduleButton.addEventListener('click', exportSchedule);
+      importScheduleInput.addEventListener('change', async () => {
+        const file = importScheduleInput.files?.[0];
+        importScheduleInput.value = '';
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith('.txt')) {
+          scheduleImportStatus.textContent = 'Please choose a .txt file.';
+          return;
+        }
+        try {
+          importScheduleText(await file.text());
+        } catch (error) {
+          scheduleImportStatus.textContent = error instanceof Error ? error.message : 'The schedule could not be imported.';
+        }
+      });
+      document.addEventListener('click', () => {
+        if (!tablePanel.hidden) closeTablePanel();
+        if (!quickGuide.hidden) closeQuickGuide();
+        if (!menuPanel.hidden) {
+          menuPanel.hidden = true;
+          menuButton.setAttribute('aria-expanded', 'false');
+        }
+      });
+      exportButton.addEventListener('click', exportBoard);
+      importInput.addEventListener('change', event => { void importBoard(event.target.files[0]); });
+      newBoardButton.addEventListener('click', () => {
+        createNewTable();
+        menuPanel.hidden = true;
+        menuButton.setAttribute('aria-expanded', 'false');
+      });
+      fullscreenButton.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch (_) {
+          showToast('Full screen is not available in this browser.');
+        }
+        menuPanel.hidden = true;
+        menuButton.setAttribute('aria-expanded', 'false');
+      });
+      document.addEventListener('fullscreenchange', () => {
+        fullscreenButton.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+      });
+
+      ['dragenter', 'dragover'].forEach(type => workspace.addEventListener(type, event => {
+        event.preventDefault();
+        activeDropDepth += type === 'dragenter' ? 1 : 0;
+        workspace.classList.add('is-file-dragging');
+      }));
+      ['dragleave', 'drop'].forEach(type => workspace.addEventListener(type, event => {
+        event.preventDefault();
+        activeDropDepth = type === 'dragleave' ? Math.max(0, activeDropDepth - 1) : 0;
+        if (activeDropDepth === 0) workspace.classList.remove('is-file-dragging');
+      }));
+      workspace.addEventListener('drop', event => {
+        const point = worldPointForScreen(event.clientX, event.clientY);
+        void addFiles(event.dataTransfer?.files, point);
+      });
+
+      document.addEventListener('keydown', event => {
+        const isTyping = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+        if (event.key === 'Escape') {
+          if (tablePanel.hidden === false) {
+            closeTablePanel();
+          } else if (menuPanel.hidden === false) {
+            menuPanel.hidden = true;
+            menuButton.setAttribute('aria-expanded', 'false');
+          } else if (quickGuide.hidden === false) {
+            closeQuickGuide();
+            navGuideButton.focus();
+          } else if (linkMode) {
+            linkMode = false;
+            linkingFrom = null;
+            syncLinkMode();
+            refreshNodeClasses();
+            drawEdges();
+          } else if (selected) {
+            selected = null;
+            drawEdges();
+            renderSelection();
+          }
+          return;
+        }
+        if (isTyping) return;
+        if ((event.key === 'Delete' || event.key === 'Backspace') && selected) {
+          event.preventDefault();
+          if (selected.type === 'node') removeNode(selected.id);
+          else removeEdge(selected.id);
+        }
+      });
+
+      new ResizeObserver(() => {
+        renderWorld();
+        drawEdges();
+      }).observe(workspace);
+
+      loadStudyState();
+      renderTimer();
+      renderTodos();
+      renderSchedule();
+      showView('home');
+
+      (async () => {
+        const saved = await readSavedBoard();
+        workspaceState = normalizeWorkspace(saved);
+        state = getActiveTable();
+        renderAll();
+        syncLinkMode();
+        if (saved && (!Array.isArray(saved.tables) || saved.version !== 2)) void persistBoard();
+      })();
+    })();
+  </script>
+</body>
+</html>
